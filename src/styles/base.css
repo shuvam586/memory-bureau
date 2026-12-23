@@ -1,0 +1,75 @@
+/* Owner: shell agent. Ground, type, focus, form controls. Element selectors only, so screens override easily. */
+@media (max-width: 640px) { :root { --size-title: 34px; --size-h2: 24px; } }
+
+*, *::before, *::after { box-sizing: border-box; }
+html { overflow-x: clip; background: var(--parchment); -webkit-text-size-adjust: 100%; scrollbar-color: var(--tea) var(--parchment-deep); }
+body {
+  margin: 0; min-height: 100vh; color: var(--ink); font: var(--weight-body) var(--size-body)/1.5 var(--font-body);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+}
+
+/* The ground: one fixed, never-animated layer. Stains, then map lines, then grain. */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .36 0 0 0 0 .25 0 0 0 0 .09 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23g)' opacity='.32'/%3E%3C/svg%3E") 0 0/260px 260px,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'%3E%3Cg fill='none' stroke='%237A4A08'%3E%3Cg stroke-opacity='.13'%3E%3Ccircle cx='1330' cy='210' r='90'/%3E%3Ccircle cx='1330' cy='210' r='170'/%3E%3Ccircle cx='1330' cy='210' r='176'/%3E%3Ccircle cx='1330' cy='210' r='270'/%3E%3Ccircle cx='1330' cy='210' r='390'/%3E%3Ccircle cx='1330' cy='210' r='396'/%3E%3Ccircle cx='1330' cy='210' r='530'/%3E%3Ccircle cx='1330' cy='210' r='690'/%3E%3Ccircle cx='1330' cy='210' r='870'/%3E%3Ccircle cx='1330' cy='210' r='1070'/%3E%3Ccircle cx='190' cy='900' r='120'/%3E%3Ccircle cx='190' cy='900' r='220'/%3E%3Ccircle cx='190' cy='900' r='226'/%3E%3Ccircle cx='190' cy='900' r='350'/%3E%3Ccircle cx='190' cy='900' r='500'/%3E%3C/g%3E%3Cg stroke-opacity='.09'%3E%3Cpath d='M1330 210 0 40M1330 210 0 420M1330 210 0 860M1330 210 480 1000M1330 210 980 1000M1330 210 1420 1000M1330 210 1600 700M190 900 1600 620M190 900 1600 980M190 900 900 0M190 900 330 0'/%3E%3C/g%3E%3Cg stroke-opacity='.2' stroke-dasharray='2 9' stroke-width='4'%3E%3Ccircle cx='1330' cy='210' r='283'/%3E%3Ccircle cx='190' cy='900' r='236'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") center/cover,
+    radial-gradient(circle at 8% 88%, transparent 118px, #a0702026 122px, #a0702014 130px, transparent 137px),
+    radial-gradient(60% 50% at 104% 100%, #c79a4a3d, transparent),
+    radial-gradient(45% 45% at -5% 0%, #b98a3f33, transparent),
+    radial-gradient(30% 24% at 62% 104%, #a9762c24, transparent),
+    radial-gradient(90% 80% at 50% 45%, #faf5e6 0%, #f1ead4 60%, #e6dab9 100%);
+}
+
+/* ---------- type ---------- */
+h1, h2, h3, h4 { font-family: var(--font-title); font-weight: var(--weight-title); line-height: 1.12; margin: 0 0 var(--s3); text-wrap: balance; letter-spacing: -.012em; }
+h1 { font-size: var(--size-title); }
+h2 { font-size: var(--size-h2); }
+h3, h4 { font-size: var(--size-h3); line-height: 1.2; }
+p { margin: 0 0 var(--s3); text-wrap: pretty; }
+small { font-size: var(--size-small); }
+hr { border: 0; height: 5px; margin: var(--s5) 0; border-block: 1px solid #7a4a0866; }
+ul, ol { padding-left: 1.3em; margin: 0 0 var(--s3); }
+a { color: var(--violet); text-decoration-thickness: 1.5px; text-decoration-color: var(--violet-soft); text-underline-offset: 3px; }
+a:hover { text-decoration-color: var(--vermilion); color: #3a1377; }
+::selection { background: #4c1d9533; }
+svg { display: block; }
+[hidden] { display: none !important; }
+
+/* ---------- focus: violet ring with a parchment gap, everywhere ---------- */
+:focus { outline: none; }
+:focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; box-shadow: 0 0 0 3px var(--parchment-light); }
+main:focus-visible, h1[tabindex="-1"]:focus-visible, h2[tabindex="-1"]:focus-visible { outline: none; box-shadow: none; }
+
+/* ---------- form controls ---------- */
+button, input, select, textarea { font: inherit; color: inherit; letter-spacing: inherit; }
+button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: not-allowed; }
+input:where([type=text], [type=search], :not([type])), select, textarea {
+  width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid #7a4a08b3; border-radius: 2px;
+  background: linear-gradient(#ece1c4, #fbf7ea 7px); box-shadow: inset 0 1px 2px #7a4a0833;
+}
+/* A ruled line, like the ones on forms in triplicate. */
+textarea { min-height: 96px; line-height: 28px; padding-block: 6px; resize: vertical;
+  background: repeating-linear-gradient(transparent 0 27px, #7a4a0833 27px 28px) 0 6px local, #fbf7ea; }
+input::placeholder, textarea::placeholder { color: var(--ink-soft); font-weight: 500; opacity: 1; }
+select { appearance: none; padding-right: 38px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Cpath d='M7 13 2 4l5 2.4L12 4z' fill='%237A4A08'/%3E%3C/svg%3E") right 13px center no-repeat, linear-gradient(#ece1c4, #fbf7ea 7px); }
+input[type=checkbox], input[type=radio] { accent-color: var(--violet); width: 18px; height: 18px; margin: 0; flex: none; }
+input:disabled, select:disabled, textarea:disabled { opacity: .6; }
+label { cursor: pointer; }
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { padding: 0; }
+
+::-webkit-scrollbar { width: 12px; height: 12px; }
+::-webkit-scrollbar-track { background: #e2d6b5; }
+::-webkit-scrollbar-thumb { background: var(--tea); border: 3px solid #e2d6b5; border-radius: 8px; }
+
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* ---------- reduced motion: nothing spins, drifts or slams; plain short fades remain ---------- */
+html[data-motion=reduced] *, html[data-motion=reduced] *::before, html[data-motion=reduced] *::after {
+  animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important;
+  transition-property: opacity, color, background-color, border-color !important; transition-duration: .12s !important; transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}

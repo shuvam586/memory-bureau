@@ -1,0 +1,26 @@
+/* Shared by EraCompass and OrbitSlider. */
+:where(.bt-arc) { width: 100%; max-width: 460px; margin-inline: auto; min-width: 0; }
+.bt-arc { container-type: inline-size; }
+.bt-arc-face { cursor: grab; touch-action: none; user-select: none; border-radius: 50% 50% 8px 8px / 88% 88% 8px 8px; }
+.bt-arc-face:active { cursor: grabbing; }
+.bt-arc-face svg { width: 100%; height: auto; overflow: visible; }
+.bt-arc-num { font: 700 17px var(--font-title); fill: var(--ink); text-anchor: middle; }
+.bt-era .bt-arc-num { paint-order: stroke; stroke: #f6edd3; stroke-width: 3px; stroke-linejoin: round; }
+.bt-arc-num[data-on] { fill: var(--vermilion-dark); }
+.bt-arc-num-light { fill: #fbe3a2; }
+@container (max-width: 340px) { .bt-arc-num { font-size: 18.5px; } }
+.bt-arc-needle { transition: transform .35s linear(0, .55 20%, 1.04 40%, 1.07 50%, 1 70%, .99 85%, 1); }
+.bt-arc-face:active .bt-arc-needle { transition-duration: .06s; }
+.bt-arc-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 4px; }
+.bt-arc-read { min-width: 3.1em; text-align: center; font: 700 44px/1 var(--font-title); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -.01em; }
+.bt-arc-read small { display: block; margin-top: 3px; font: 700 var(--size-body)/1.2 var(--font-body); letter-spacing: 0; color: var(--ink-soft); white-space: nowrap; }
+.bt-orbit .bt-arc-read { min-width: 160px; }
+.bt-orbit-ends { display: flex; justify-content: space-between; gap: 12px; margin: 2px 4px 4px; font-size: var(--size-small); line-height: 1.25; }
+.bt-orbit-ends span:last-child { text-align: right; }
+.bt-arc-key { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; margin: 8px 0 0; font-size: 14px; }
+.bt-arc-key span { display: inline-flex; align-items: center; gap: 6px; }
+.bt-key-papers { width: 18px; height: 13px; border: 1.5px solid var(--violet); background: repeating-linear-gradient(135deg, #4c1d9599 0 1.5px, #4c1d9522 1.5px 4px); }
+.bt-arc[data-disabled] .bt-arc-face { cursor: default; }
+.bt-era-answer { animation: bt-answer .6s var(--ease) both; }
+@keyframes bt-answer { from { opacity: 0; } }
+.bt-era-num { font-size: 15px; letter-spacing: -.02em; }

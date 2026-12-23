@@ -1,0 +1,38 @@
+/* Owner: shell agent. */
+.sh-about { display: grid; gap: 28px; max-width: 1120px; }
+.sh-about > *, .sh-about-cols > * { min-width: 0; }
+.sh-about .bt-panel { padding: 28px 32px; }
+.sh-about-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px; align-items: center; }
+.sh-about-head .sh-lede { max-width: 40em; font-size: 18px; }
+.sh-about-stamp { padding-right: 20px; }
+.sh-about-stamp .bt-stamp { max-width: 220px; font-size: 21px; }
+.sh-parts { display: flex; margin: 16px 0; border: 1px solid #5e3806; }
+.sh-parts > div { flex-basis: 0; min-width: 0; padding: 12px 14px; background: #efe5f9; border-left: 1px solid #5e3806; }
+.sh-parts > div:first-child { border: 0; background: var(--violet); color: #fffaec; }
+.sh-parts > div:nth-child(2) { background: #6a3fb0; color: #fffaec; }
+.sh-parts > div:nth-child(3) { background: #d9c6f3; }
+.sh-parts dd { margin: 0; line-height: 1.35; }
+.sh-parts b { display: block; font: 700 34px/1.1 var(--font-title); }
+.sh-honest { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; align-items: center; }
+.sh-honest > div { min-width: 0; }
+.sh-honest svg { width: 100%; height: auto; }
+.sh-honest .bt-orbit { max-width: 360px; }
+.sh-ax text { font: 700 14px var(--font-body); fill: var(--ink); }
+.sh-honest-read { display: flex; flex-wrap: wrap; gap: 4px 28px; margin: 8px 0; }
+.sh-honest-read b { font: 700 32px/1.1 var(--font-title); }
+.sh-honest-read [data-k=right] { color: var(--violet); }
+.sh-honest-read [data-k=wrong] { color: var(--vermilion-dark); }
+.sh-about-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.sh-about-cols p { font-weight: 500; font-size: 16px; }
+.sh-about-cols b { font-weight: 800; }
+.sh-keys { padding: 0; list-style: none; }
+.sh-keys li { padding: 6px 0; }
+.sh-about kbd { display: inline-block; min-width: 28px; padding: 2px 7px; text-align: center; font: 700 14px/1.4 var(--font-body); background: #fffdf5; border: 1px solid #7a4a08; border-bottom-width: 3px; border-radius: 4px; }
+.sh-shapes { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.sh-shapes span { display: inline-flex; align-items: center; gap: 8px; }
+.sh-about-end { max-width: 44em; margin: 8px 0 0; font: 700 20px/1.4 var(--font-title); }
+@media (max-width: 860px) {
+  .sh-about .bt-panel { padding: 24px 18px; }
+  .sh-about-head, .sh-honest, .sh-about-cols { grid-template-columns: minmax(0, 1fr); }
+  .sh-parts { flex-direction: column; } .sh-parts > div { border-left: 0; border-top: 1px solid #5e3806; }
+}

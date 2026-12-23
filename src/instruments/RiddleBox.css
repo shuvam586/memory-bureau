@@ -1,0 +1,19 @@
+.bt-betal { container-type: inline-size; min-width: 0; width: 100%; }
+.bt-betal-box { width: 100%; max-width: 160px; height: auto; margin: 0 auto; filter: drop-shadow(0 5px 6px #4a2c0666); }
+.bt-betal-swing { transform-origin: 80px 44px; animation: bt-sway 6s ease-in-out infinite alternate; }
+.bt-betal-open { opacity: 0; transition: opacity .3s; }
+.bt-betal[data-awake] .bt-betal-open { opacity: 1; animation: bt-blink 5s step-end 1s infinite; }
+.bt-betal[data-awake] .bt-betal-shut { opacity: 0; }
+.bt-betal[data-awake] .bt-betal-swing { animation-duration: 3.4s; }
+.bt-betal-slip {
+  position: relative; margin-top: 10px; padding: 12px 14px; background: linear-gradient(#fffbee, #f5ebcf); border: 1px solid #7a4a0899; box-shadow: 0 3px 6px -2px #4a2c0659;
+}
+.bt-betal-slip > :last-child { margin-bottom: 0; }
+@container (min-width: 280px) {
+  .bt-betal-box { float: left; width: 38%; }
+  .bt-betal-slip { margin: 14px 0 0 calc(min(38%, 160px) + 14px); min-height: min(32cqw, 130px); }
+  .bt-betal-slip::before { content: ''; position: absolute; left: -9px; top: 34px; width: 16px; height: 16px; background: #fbf4df; border: solid #7a4a0899; border-width: 0 0 1px 1px; transform: rotate(45deg) skew(12deg, 12deg); }
+  .bt-betal::after { content: ''; display: block; clear: both; }
+}
+@keyframes bt-sway { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+@keyframes bt-blink { 0% { opacity: 1; } 94% { opacity: .1; } 97% { opacity: 1; } }

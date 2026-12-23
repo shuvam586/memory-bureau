@@ -1,0 +1,12 @@
+:where(.bt-astro) { position: relative; width: 100%; aspect-ratio: 1; }
+.bt-astro { overflow: hidden; border-radius: 50%; pointer-events: none; box-shadow: 0 12px 26px -4px #4a2c0680, 0 2px 4px #4a2c0659; }
+/* A hair larger than the clip, so the rim meets its own edge. */
+.bt-astro > svg { position: absolute; inset: -1.5%; width: 103%; height: 103%; }
+.bt-astro-num { font: 700 11px var(--font-title); fill: #3f2503; letter-spacing: .06em; }
+.bt-astro-rete { transform: rotate(-24deg); }
+.bt-astro-rule { transform: rotate(58deg); }
+.bt-astro[data-spin=true] .bt-astro-rete { animation: bt-rete 240s linear infinite; }
+.bt-astro[data-spin=true] .bt-astro-rule { animation: bt-rule 150s linear infinite; }
+html[data-motion=reduced] .bt-astro > svg { animation: none !important; }
+@keyframes bt-rete { from { transform: rotate(-24deg); } to { transform: rotate(336deg); } }
+@keyframes bt-rule { from { transform: rotate(58deg); } to { transform: rotate(-302deg); } }

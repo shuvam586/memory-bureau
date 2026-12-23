@@ -1,0 +1,22 @@
+.bt-dial { container-type: inline-size; min-width: 0; width: 100%; }
+.bt-dial-wheel { position: relative; width: min(100%, 190px); aspect-ratio: 1; margin: 0 auto; border-radius: 50%; cursor: grab; touch-action: none; user-select: none; }
+.bt-dial-wheel:active { cursor: grabbing; }
+.bt-dial-wheel > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.bt-dial-gear { transform-origin: 100px 100px; transition: transform .45s linear(0, .5 18%, 1.05 34%, 1.1 42%, 1 60%, .98 74%, 1); }
+.bt-dial-wheel::before { content: ''; position: absolute; inset: 4% 3% -1%; border-radius: 50%; box-shadow: 0 5px 8px 1px #4a2c0673; }
+.bt-dial-plate { overflow: visible; }
+.bt-dial-side { display: flex; flex-direction: column; align-items: center; gap: 6px; margin-top: 8px; text-align: center; color: var(--ink); }
+.bt-dial-name { font: 700 17px/1.1 var(--font-title); }
+.bt-dial-q { display: grid; place-items: center; min-height: 4lh; margin: 0; line-height: 1.3; text-wrap: balance; }
+.bt-dial-q[data-asked] { color: var(--ink-soft); text-decoration: line-through 1.5px var(--violet-soft); }
+.bt-dial-ctl { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
+.bt-dial-ask { flex: 0 1 92px; padding-inline: 8px; }
+.bt-dial[data-disabled] .bt-dial-wheel { cursor: not-allowed; filter: saturate(.45) opacity(.75); }
+.bt-dial[data-disabled] .bt-dial-q { color: var(--ink-soft); }
+/* Given room, the question moves beside the wheel. */
+@container (min-width: 290px) {
+  .bt-dial-wheel { float: left; width: 46%; max-width: 170px; margin: 0; }
+  .bt-dial-side { width: 54%; margin: 0 0 0 auto; padding-left: 14px; align-items: flex-start; text-align: left; justify-content: center; min-height: min(46cqw, 170px); }
+  .bt-dial-q { place-items: center start; min-height: 3lh; }
+  .bt-dial-ctl { justify-content: flex-start; }
+}

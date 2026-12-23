@@ -1,0 +1,44 @@
+/* Enamel office plate with scooped corners. The plate is painted on pseudo elements so masks never clip the focus ring. */
+.bt-btn {
+  --r: 7px;
+  --scoop: radial-gradient(circle var(--r) at 0 0, #0000 97%, #000) 0 0/51% 51%, radial-gradient(circle var(--r) at 100% 0, #0000 97%, #000) 100% 0/51% 51%,
+    radial-gradient(circle var(--r) at 0 100%, #0000 97%, #000) 0 100%/51% 51%, radial-gradient(circle var(--r) at 100% 100%, #0000 97%, #000) 100% 100%/51% 51%;
+  position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 9px 22px;
+  border: 0; background: none; font-weight: 700; line-height: 1.2; text-align: center; text-decoration: none; color: var(--ink); transition: transform .1s var(--ease);
+}
+.bt-btn-in { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.bt-btn::before, .bt-btn::after { content: ''; position: absolute; inset: 0; z-index: -1; -webkit-mask: var(--scoop); mask: var(--scoop); -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; transition: transform .1s var(--ease), filter .15s; }
+.bt-btn::before { transform: translateY(4px); }
+
+.bt-btn[data-kind=primary] { color: #fffaec; min-height: 48px; letter-spacing: .01em; }
+.bt-btn[data-kind=primary]::before { background: #641509; }
+.bt-btn[data-kind=primary]::after {
+  background:
+    linear-gradient(#ffe9c873, #ffe9c873) 50% 4px/calc(100% - 24px) 1px, linear-gradient(#ffe9c873, #ffe9c873) 50% calc(100% - 4px)/calc(100% - 24px) 1px,
+    linear-gradient(#ffe9c873, #ffe9c873) 4px 50%/1px calc(100% - 24px), linear-gradient(#ffe9c873, #ffe9c873) calc(100% - 4px) 50%/1px calc(100% - 24px),
+    radial-gradient(130% 160% at 28% -20%, #d9513d, #c23a28 42%, #a42c1b);
+  background-repeat: no-repeat;
+}
+.bt-btn[data-kind=secondary]::before { background: #7a4a08; }
+.bt-btn[data-kind=secondary]::after {
+  background: linear-gradient(#fdf9ec, #f3e8c9) 50% 50%/calc(100% - 6px) calc(100% - 6px) no-repeat, linear-gradient(135deg, #f0c263, #b06f12 40%, #e9b24c 60%, #935a0e);
+}
+/* corner scoops need a matching inner outline */
+.bt-btn[data-kind=secondary]::after { --q: calc(var(--r) + 3px);
+  background: radial-gradient(circle var(--q) at 0 0, #a86a14 98%, #0000), radial-gradient(circle var(--q) at 100% 0, #c98622 98%, #0000), radial-gradient(circle var(--q) at 0 100%, #c98622 98%, #0000), radial-gradient(circle var(--q) at 100% 100%, #935a0e 98%, #0000),
+    linear-gradient(#fdf9ec, #f3e8c9) 50% 50%/calc(100% - 5px) calc(100% - 5px) no-repeat, linear-gradient(135deg, #e0a53c, #a4660f 40%, #dba03a 60%, #8a530b); }
+
+.bt-btn:hover:not(:disabled)::after { filter: brightness(1.07); }
+.bt-btn:active:not(:disabled), .bt-btn[aria-pressed=true]:not([data-kind=quiet]) { transform: translateY(3px); }
+.bt-btn:active:not(:disabled)::before, .bt-btn[aria-pressed=true]::before { transform: translateY(1px); }
+.bt-btn[aria-pressed=true][data-kind=secondary] { color: #fffaec; }
+.bt-btn[aria-pressed=true][data-kind=secondary]::after { background: radial-gradient(130% 160% at 30% -20%, #6a35bd, #4c1d95 55%, #391273); }
+.bt-btn[aria-pressed=true][data-kind=secondary]::before { background: #25094f; }
+.bt-btn:disabled { color: var(--ink-soft); }
+.bt-btn:disabled::before { background: #a99b77 !important; transform: translateY(2px); }
+.bt-btn:disabled::after { background: #ddd0ad !important; }
+
+.bt-btn[data-kind=quiet] { padding-inline: 8px; color: var(--violet); text-decoration: underline 1.5px var(--violet-soft); text-underline-offset: 4px; }
+.bt-btn[data-kind=quiet]::before, .bt-btn[data-kind=quiet]::after { display: none; }
+.bt-btn[data-kind=quiet]:hover:not(:disabled) { text-decoration-color: var(--vermilion); }
+.bt-btn[data-kind=quiet]:disabled { color: var(--ink-soft); text-decoration: none; }

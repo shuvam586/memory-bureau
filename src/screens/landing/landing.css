@@ -1,0 +1,45 @@
+/* Owner: shell agent. */
+.sh-land { position: relative; overflow: hidden; display: grid; align-items: center; min-height: max(640px, calc(100svh - 98px)); isolation: isolate; }
+.sh-land-astro { position: absolute; z-index: -2; top: 50%; right: max(-330px, calc(50% - 1020px)); width: min(122svh, 76vw, 1100px); translate: 0 -50%; }
+.sh-land-rose { position: absolute; z-index: -1; left: 38%; bottom: 28px; opacity: .85; }
+.sh-land-drift { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.sh-land-drift span { position: absolute; display: block; animation: sh-drift var(--s) var(--d) ease-in-out infinite alternate; }
+.sh-land-drift span::before { content: ''; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(circle, var(--halo), transparent 68%); opacity: .45; }
+.sh-land-drift svg { position: relative; }
+.sh-land[data-still] .sh-land-drift span { animation-play-state: paused; }
+@keyframes sh-drift { from { transform: translate(0, 0); } to { transform: translate(var(--dx), var(--dy)); } }
+
+.sh-land-in { width: 100%; max-width: 1440px; margin: 0 auto; padding: 32px 32px 40px 72px; }
+.sh-land-line { display: grid; align-items: end; min-height: 4.2em; max-width: 9.6em; margin: 0; font: 700 clamp(38px, 4.1vw, 60px)/1.05 var(--font-title); letter-spacing: -.022em; }
+.sh-land-line p { margin: 0; text-wrap: balance; animation: sh-surface 7s both; }
+.sh-land[data-still] .sh-land-line p { animation: none; }
+/* Only opacity and transform: a memory comes up, stays, and sinks again. */
+@keyframes sh-surface { 0% { opacity: 0; transform: translateY(14px); } 12%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
+.sh-land-ctl { display: flex; gap: 18px; margin: 14px 0 30px; }
+.sh-land-ctl button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--violet); text-decoration: underline 1.5px var(--violet-soft); text-underline-offset: 4px; }
+
+/* Index cards from the counter drawer: punched, ruled, stacked in the hand. */
+.sh-doors { display: grid; grid-template-columns: repeat(2, minmax(0, 224px)); gap: 14px 16px; }
+.sh-door { position: relative; display: flex; align-items: center; gap: 13px; min-height: 84px; padding: 10px 16px 10px 14px; color: var(--ink); text-decoration: none; background: linear-gradient(175deg, #fffbee, #f3e7c6); border: 1px solid #7a4a08; box-shadow: inset 0 0 0 3px #fcf6e4, inset 0 0 0 4px #7a4a0859, 0 4px 0 #b0843c, 0 5px 0 #7a4a08, 0 12px 16px -6px #4a2c0680; transition: transform .16s var(--ease), box-shadow .16s var(--ease); }
+.sh-door svg { width: 48px; height: 48px; flex: none; color: var(--violet); }
+.sh-door b { display: block; font: 700 25px/1.05 var(--font-title); }
+.sh-door small { color: var(--ink-soft); font-size: 14px; }
+.sh-door:hover { color: var(--ink); transform: translateY(-3px); box-shadow: inset 0 0 0 3px #fcf6e4, inset 0 0 0 4px #7a4a0859, 0 7px 0 #b0843c, 0 8px 0 #7a4a08, 0 18px 20px -6px #4a2c0680; }
+.sh-door:active { transform: translateY(4px); box-shadow: inset 0 0 0 3px #fcf6e4, inset 0 0 0 4px #7a4a0859, 0 0 0 #b0843c, 0 1px 0 #7a4a08; }
+.sh-door[data-door=officer] { color: #fffaec; border-color: #641509; background: radial-gradient(130% 160% at 28% -20%, #d9513d, #c23a28 42%, #a42c1b); box-shadow: inset 0 0 0 3px #b93524, inset 0 0 0 4px #ffe9c880, 0 4px 0 #7d1f10, 0 5px 0 #641509, 0 12px 16px -6px #4a2c0680; }
+.sh-door[data-door=officer]:hover { box-shadow: inset 0 0 0 3px #b93524, inset 0 0 0 4px #ffe9c880, 0 7px 0 #7d1f10, 0 8px 0 #641509, 0 18px 20px -6px #4a2c0680; }
+.sh-door[data-door=officer] :is(svg, small) { color: #fff1d6; }
+
+@media (max-height: 820px) and (min-width: 861px) { .sh-land-line { font-size: clamp(36px, 4vw, 54px); } }
+@media (max-width: 1100px) { .sh-land-in { padding-left: 40px; } .sh-land-rose { display: none; } .sh-land-astro { width: min(100svh, 66vw); right: -110px; } .sh-doors { grid-template-columns: repeat(2, minmax(0, 200px)); } }
+@media (max-width: 860px) {
+  .sh-land { align-items: end; min-height: calc(100svh - 64px); }
+  .sh-land-astro { top: -36vw; right: 50%; width: 128vw; translate: 50% 0; }
+  .sh-land-drift { bottom: 54%; }
+  .sh-land-in { padding: calc(92vw - 76px) 16px 28px; }
+  .sh-land-line { position: relative; min-height: 4.2em; align-items: center; max-width: none; text-align: center; font-size: clamp(31px, 8.6vw, 48px); }
+  .sh-land-ctl { justify-content: center; margin: 4px 0 14px; }
+  .sh-doors { grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+  .sh-door { min-height: 76px; padding: 8px 10px; gap: 9px; }
+  .sh-door svg { width: 38px; height: 38px; } .sh-door b { font-size: 21px; }
+}

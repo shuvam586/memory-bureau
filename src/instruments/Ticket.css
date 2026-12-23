@@ -1,0 +1,19 @@
+:where(.bt-ticket) { position: relative; padding: 12px 22px; min-width: 0; }
+.bt-ticket { isolation: isolate; }
+/* Shade sits outside the mask, otherwise the shadow would be cut off with the perforations. */
+.bt-ticket-shade { position: absolute; inset: 0; z-index: -1; filter: drop-shadow(0 1px 0 #7a4a0880) drop-shadow(0 4px 5px #4a2c0640); }
+.bt-ticket-paper {
+  position: absolute; inset: 0; overflow: hidden;
+  background: linear-gradient(90deg, transparent 13px, #7a4a0859 13px 14px, transparent 14px calc(100% - 14px), #7a4a0859 calc(100% - 14px) calc(100% - 13px), transparent calc(100% - 13px)), linear-gradient(175deg, #fffbee, #f6ecd0);
+  --hole: radial-gradient(circle 4px at 0 50%, #0000 96%, #000) 0 50%/51% 13px;
+  mask: var(--hole), radial-gradient(circle 4px at 100% 50%, #0000 96%, #000) 100% 50%/51% 13px; mask-repeat: repeat-y;
+}
+.bt-ticket-mist { position: absolute; inset: 0; opacity: calc(var(--f) * .92); background: radial-gradient(70% 120% at 25% 40%, #8d6fd3cc, transparent 75%), radial-gradient(60% 120% at 85% 75%, #4c1d9599, transparent 75%), #c9b8ea; transition: opacity 1s linear; }
+.bt-ticket-body { filter: blur(calc(var(--f) * 5px)); opacity: calc(1 - var(--f) * .5); transition: filter 1s linear, opacity 1s linear; }
+.bt-ticket-body::after { content: ''; display: block; clear: both; }
+.bt-ticket-body > :last-child { margin-bottom: 0; }
+.bt-ticket[data-lost] .bt-ticket-body { user-select: none; }
+.bt-ticket-stamp { float: right; margin: 0 0 4px 10px; }
+.bt-ticket-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 8px; padding-top: 8px; border-top: 1.5px dashed #7a4a0880; }
+.bt-ticket-pin { position: absolute; top: -13px; left: calc(50% - 16px); width: 34px; height: 34px; opacity: 0; transform: translate(-7px, -22px) scale(1.25); transition: transform .25s cubic-bezier(.4,0,.6,1.4), opacity .12s; pointer-events: none; }
+.bt-ticket[data-pinned] .bt-ticket-pin { opacity: 1; transform: none; }

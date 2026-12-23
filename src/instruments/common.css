@@ -1,0 +1,16 @@
+/* Turned brass: the light runs round the rim, which a linear SVG gradient cannot do. */
+.bt-rim {
+  border-radius: 50%;
+  background: conic-gradient(from 28deg, #fdeab6, #dc9c30 8%, #93590d 17%, #dfa43b 26%, #fff1c6 35%, #c8831d 45%, #80500b 56%, #d99d37 66%, #fbe2a0 76%, #b37214 88%, #fdeab6);
+  box-shadow: 0 1px 0 #fff3cf inset, 0 -2px 3px #4a2c0680 inset, 0 0 0 1px #5e3806, 0 3px 5px #4a2c0666, 0 12px 22px -8px #4a2c0680;
+}
+.bt-round { /* small brass push button */
+  display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; flex: none; border: 0; border-radius: 50%; color: #3f2503;
+  background: radial-gradient(circle at 35% 28%, #fff0c4, #ecb856 38%, #c27c18 78%, #8d560c);
+  box-shadow: 0 0 0 1px #5e3806, inset 0 0 0 3px #7a4a0833, 0 3px 0 #6b4108, 0 6px 8px -2px #4a2c0680; transition: transform .1s, box-shadow .1s, filter .15s;
+}
+.bt-round:hover:not(:disabled) { filter: brightness(1.08); }
+.bt-round:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 1px #5e3806, inset 0 0 0 3px #7a4a0833, 0 0 0 #6b4108; }
+.bt-round:focus-visible { box-shadow: 0 0 0 3px var(--parchment-light); }
+.bt-round:disabled { filter: grayscale(.7) opacity(.55); }
+.bt-round svg { width: 18px; height: 18px; }

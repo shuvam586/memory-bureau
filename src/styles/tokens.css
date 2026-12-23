@@ -1,0 +1,16 @@
+:root {
+  --parchment: #F1EAD4; --parchment-light: #F8F3E3; --parchment-deep: #E2D6B5; --tea: #B99F6B;
+  --ink: #151C28; --ink-soft: #465064;            /* both pass AA on parchment */
+  --brass: #D48817; --brass-light: #F0C263; --brass-dark: #7A4A08; /* brass-dark for text; brass is ornament only */
+  --vermilion: #C83E2C; --vermilion-dark: #A32D1D; /* use -dark for small text */
+  --violet: #4C1D95; --violet-soft: #7C5CC4;
+  /* memory scale: reddish purple (real) -> bluish purple (fiction). Always paired with shape. */
+  --mem-real: #A3195B; --mem-partial: #7A2A9A; --mem-fiction: #4531C9;
+  --feel-warm: #E08A2E; --feel-uneasy: #4F8A7B; --feel-funny: #E5C02B; --feel-nostalgic: #C77BA8;
+  --font-title: 'Newsreader Variable', Georgia, serif;
+  --font-body: 'Funnel Display Variable', system-ui, sans-serif;
+  --size-title: 44px; --size-h2: 28px; --size-h3: 20px; --size-body: 15px; --size-small: 13px; /* 13px is the floor */
+  --weight-title: 700; --weight-body: 700; --weight-body-light: 500; /* long passages may use 500 */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 72px;
+  --ease: cubic-bezier(.2,.8,.2,1); --page: 1280px;
+}
