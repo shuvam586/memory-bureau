@@ -77,3 +77,8 @@
 /* Phones have no room for the mark beside the name. Tablets with the menu button do. */
 @media (max-width: 460px) { .sh-postmark { display: none; } }
 @media (min-width: 861px) and (max-width: 960px) { .sh-nav a { padding: 0 5px; } .sh-postmark, .sh-head[data-compact] .sh-postmark { display: none; } }
+/* The front page opens on black, so it must not flash parchment first. */
+html[data-front] { background: #000; }
+html[data-front]:has(.ob:not([data-stage=motion])) { background: #f5f4f1; }
+html[data-front] body::before { display: none; }
+.sh-blank { position: fixed; inset: 0; background: #000; }

@@ -1,0 +1,77 @@
+/* The time compass. The faces are baked from the design at 1.5x; needle, hub, crown and eye are drawn on top.
+   704 units across a face, of which the case fills 688: hence the overhang. */
+.cp { --cp-thick: 12cqw; position: absolute; inset: 0; container-type: size; perspective: 300cqw; }
+.cp-body, .cp-crown { position: absolute; inset: -1.15cqw; }
+.cp-body { transform-style: preserve-3d; }
+.cp-face, .cp-art, .cp-dial { position: absolute; inset: 0; }
+.cp-art { width: 100%; height: 100%; overflow: visible; }
+.cp-face { background: center/100% 100% no-repeat; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.cp-front { background-image: url('../../../assets/onboarding/compass/front.webp'); transform: translateZ(calc(var(--cp-thick) / 2)); }
+.cp-back { background-image: url('../../../assets/onboarding/compass/back.webp'); transform: rotate3d(.872, .489, 0, 180deg) translateZ(calc(var(--cp-thick) / 2)); }
+
+/* The dial lies tilted, so the needle turns on an ellipse. */
+.cp-dial { transform: scaleY(.94); transform-origin: 50.05% 47.02%; }
+.cp-needle { position: absolute; left: 50.05%; top: 47.02%; width: 68.18%; height: 68.18%; margin: -34.09% 0 0 -34.09%; overflow: visible; }
+.cp-needle-shadow { margin: -32.7% 0 0 -33.2%; opacity: .26; filter: blur(.9cqw); }
+
+/* The case is slightly wider than tall, and the turn mirrors that oval about the crown's axis: the stack twists by twice
+   the axis angle so it lines up with both faces.
+   The solid case, only there while it turns: a stack of discs, and a plate across the middle for the edge-on moment. */
+.cp-edge, .cp-core, .cp-shade { position: absolute; inset: 2.7% 1.15%; border-radius: 50%; }
+.cp-edge {
+  --mid: calc(1 - (2 * var(--t) - 1) * (2 * var(--t) - 1));
+  --c: color-mix(in srgb, #d8623a calc(var(--mid) * 78%), #742611); /* a gradient edge, because clipped corners go jagged in 3D */
+  border-radius: 0; background: radial-gradient(farthest-side, var(--c) calc(100% - .8px), transparent);
+  transform: translateZ(calc((var(--t) - .5) * var(--cp-thick) * .97)) rotate(calc((1 - var(--t)) * 58.6deg)) scale(calc(.992 + var(--mid) * .014));
+}
+.cp-core {
+  inset: calc(50% - var(--cp-thick) / 2) 1.15%; border-radius: calc(var(--cp-thick) * .3); background: linear-gradient(#6f2410, #c04a1e 28%, #ea8152 46%, #b8431b 66%, #6f2410);
+  transform: rotate(29.3deg) rotateX(90deg);
+}
+/* The eye when it lights to project the card. */
+.cp-poke { cursor: pointer; }
+.cp-lit { pointer-events: none; opacity: 0; transition: opacity .25s; }
+.cp[data-lit] .cp-lit { opacity: 1; transition: opacity .4s ease-out .35s; }
+.cp-crown, .cp-crown * { pointer-events: none; } /* its box covers the whole face, and the eye must stay clickable */
+.cp-crown { transform-origin: 93.6% 73.9%; }
+.cp-shade { background: #1c0703; opacity: 0; }
+.cp-live .cp-body, .cp-live .cp-needle { will-change: transform; }
+
+/* At rest nothing is in 3D, so the art is drawn pixel for pixel. */
+.cp[data-rest] :is(.cp-edge, .cp-core, .cp-shade), .cp[data-rest=front] .cp-back, .cp[data-rest=back] .cp-front { visibility: hidden; }
+.cp[data-rest] .cp-body { transform-style: flat; }
+.cp[data-rest] .cp-face { transform: none; }
+/* The lamp lies still: the same picture as the 3D one, as 2D shapes, which the browser smooths far better at this slant.
+   .259 and .966 are the cosine and sine of its 75 degrees; the face is on top and each disc shows below the one before. */
+.cp[data-rest=lamp] .cp-front { visibility: hidden; }
+.cp[data-rest=lamp] .cp-face { backface-visibility: visible; -webkit-backface-visibility: visible; } /* hidden would keep it on a layer of its own, squashed after painting */
+.cp[data-rest=lamp] .cp-back { z-index: 20; transform: scaleY(.2588); }
+.cp[data-rest=lamp] .cp-edge {
+  visibility: visible; z-index: calc(10 - 10 * var(--t)); background: radial-gradient(farthest-side, var(--c) calc(100% - 3px), transparent);
+  transform: translateY(calc((.5 + (var(--t) - .5) * .97) * .9659 * var(--cp-thick))) scaleY(.2588) rotate(58.56deg) scaleY(-1) rotate(calc((1 - var(--t)) * 58.6deg)) scale(calc(.992 + var(--mid) * .014));
+}
+/* Reduced motion: the faces change places with a fade. */
+.cp[data-reduced] .cp-face { visibility: visible; transition: opacity .15s; }
+.cp[data-reduced]:is([data-rest=back], [data-rest=lamp]) .cp-front { opacity: 0; }
+
+/* ---------- the two choices: cream enamel in a burnt orange rim, like the compass ---------- */
+.cp-modes { display: grid; gap: 12px; width: min(100%, 332px); }
+.cp-mode {
+  position: relative; display: grid; grid-template-columns: 48px 1fr; align-items: center; column-gap: 12px; min-height: 68px; padding: 9px 14px 9px 10px; border: 0; border-radius: 34px; color: #17131b; text-align: left;
+  background: radial-gradient(120% 90% at 30% 0, #fffaf1, #f5ebdd 55%, #e9dac5) padding-box;
+  opacity: .001; will-change: transform; /* not quite 0: they get painted under the loader, not in the middle of the turn */
+  transform: translateY(26px) scale(.94); transition: transform .5s cubic-bezier(.3, 1.6, .45, 1), opacity .25s;
+}
+.cp-mode::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: inset 0 0 0 4px #c9471a, inset 0 1.5px 0 4px #f08a5c, inset 0 0 0 5px #5e1d0d, inset 0 7px 5px -3px #8a745c66, 0 4px 0 #8a2c10, 0 12px 16px -7px #2b0d0499; } /* apart from the button, whose own shadow is the focus ring */
+.cp-modes[data-shown] .cp-mode { opacity: 1; transform: none; }
+.cp-modes[data-shown]:not([data-entering]) .cp-mode { will-change: auto; }
+.cp-modes[data-entering] .cp-mode { transition-delay: calc(.45s + var(--i) * .09s); }
+.cp-mode svg { width: 48px; height: 48px; transition: transform .45s cubic-bezier(.3, 1.8, .45, 1); }
+.cp-mode b { display: block; font: 500 21px/1.15 var(--font-title); letter-spacing: -.005em; }
+.cp-mode span span { display: block; font-size: 13px; font-weight: 500; line-height: 1.3; color: #4a3a33; }
+@media (hover: hover) { .cp-modes[data-shown] .cp-mode:hover { transform: translateY(-3px); } .cp-mode:hover svg { transform: rotate(-9deg) scale(1.05); } }
+.cp-modes[data-shown] .cp-mode:active { transform: translateY(4px) scale(.985); transition-duration: .09s; }
+@media (min-width: 720px) and (min-height: 621px) { .cp-modes { grid-template-columns: 1fr 1fr; gap: 18px; width: min(100%, 660px); } }
+@media (max-height: 700px) { .cp-modes { gap: 10px; } .cp-mode { min-height: 62px; padding-block: 6px; } }
+@media (max-height: 620px) and (min-aspect-ratio: 5/4) { .cp-modes { width: min(100%, 300px); } .cp-mode { grid-template-columns: 42px 1fr; column-gap: 10px; padding-right: 10px; } .cp-mode svg { width: 42px; height: 42px; } .cp-mode span span { font-size: 12.5px; } }
+@media (max-width: 340px) { .cp-mode { grid-template-columns: 40px 1fr; column-gap: 8px; padding-right: 10px; } .cp-mode svg { width: 40px; height: 40px; } .cp-mode span span { font-size: 12px; letter-spacing: -.01em; } }
