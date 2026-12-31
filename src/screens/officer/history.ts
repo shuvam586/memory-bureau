@@ -5,10 +5,13 @@ export interface PastRound { id: string; caseNo: string; total: number; off: num
 export interface History { best: number; rounds: PastRound[] }
 const KEY = 'bti.officer.v1';
 
+const isRound = (r: Partial<PastRound> | null): r is PastRound =>
+  typeof r?.id === 'string' && typeof r.caseNo === 'string' && typeof r.total === 'number' && typeof r.off === 'number';
+
 export function readHistory(): History {
   try {
     const h = JSON.parse(localStorage.getItem(KEY) ?? '');
-    if (typeof h?.best === 'number' && Array.isArray(h.rounds)) return h;
+    if (typeof h?.best === 'number' && Array.isArray(h.rounds)) return { best: h.best, rounds: h.rounds.filter(isRound) };
   } catch { /* first visit, or storage is blocked */ }
   return { best: 0, rounds: [] };
 }

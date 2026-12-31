@@ -1,0 +1,55 @@
+/* Onboarding shell: stage layout only. The motion, compass and card folders own their own looks.
+   --ob-size is the diameter of the compass case; --ob-y is the y of its centre. */
+.ob {
+  --ob-size: min(78vw, 46svh, 460px); --ob-x: 50vw; --ob-y: 38svh;
+  --ob-lamp-y: calc(100svh - 170px - env(safe-area-inset-bottom)); --ob-lamp-scale: .42; /* where the compass lies while it projects the card */
+  --ob-ink: #0b0b0c;
+  position: fixed; inset: 0; overflow: hidden; isolation: isolate; color: var(--ob-ink); background: #f0efec url('../../assets/onboarding/compass/paper.webp') 50% 0/401px 516px; overscroll-behavior: none; touch-action: pan-x pinch-zoom;
+}
+.ob[data-stage=date] { --ob-y: 60svh; }
+.ob[data-stage=identity], .ob[data-stage=card] { --ob-size: min(78vw, 42svh, 440px); --ob-y: 44svh; }
+.ob-compass { position: absolute; left: var(--ob-x); top: 0; width: var(--ob-size); height: var(--ob-size); transform: translate(-50%, calc(var(--ob-y) - 50%)); transition: transform 1s cubic-bezier(.3, 1.25, .4, 1), opacity .4s; }
+.ob[data-stage=card] { --ob-y: var(--ob-lamp-y); }
+.ob[data-stage=card] .ob-compass { transform: translate(-50%, calc(var(--ob-y) - 50%)) scale(var(--ob-lamp-scale)); }
+
+.ob-line { position: absolute; inset-inline: 16px; text-align: center; opacity: 0; transform: translateY(40px); transition: opacity .3s, transform .7s cubic-bezier(.3, 1.25, .4, 1); pointer-events: none; }
+.ob-line[data-live] { opacity: 1; transform: none; transition-delay: .25s; pointer-events: auto; }
+.ob-line :is(h1, p) { margin: 0; font: 400 clamp(24px, min(6.75vw, 8.5svh), 52px)/1.15 var(--font-title); letter-spacing: -.01em; }
+.ob-line h1:focus-visible { outline: none; box-shadow: none; }
+.ob-line-welcome { top: 68svh; }
+.ob-line-date { top: 21svh; }
+.ob-line-identity { top: 12svh; }
+.ob-modes { position: absolute; inset-inline: 16px; top: 73svh; display: grid; justify-items: center; }
+
+.ob-next { position: absolute; left: 50%; bottom: max(20px, env(safe-area-inset-bottom)); width: 48px; height: 48px; margin-left: -24px; padding: 11px; border: 0; background: none; color: inherit; animation: ob-nudge 1.8s ease-in-out infinite; }
+@keyframes ob-nudge { 50% { transform: translateY(7px); } }
+.ob-skip { position: absolute; z-index: 5; top: max(12px, env(safe-area-inset-top)); right: 14px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: #fffffff2; box-shadow: 0 0 0 1px #0b0b0c1f, 0 2px 8px #0b0b0c1f; color: var(--ob-ink); font-weight: 500; }
+.ob :is(button, a, input):focus-visible { outline: 3px solid var(--ob-ink); outline-offset: 3px; box-shadow: 0 0 0 3px #fff; }
+.ob-next:focus-visible { border-radius: 24px; }
+.ob-card { position: absolute; inset: 0; z-index: 3; overflow: auto; }
+.ob-card:not([data-open]) { overflow: hidden; pointer-events: none; }
+.ob-motion { position: absolute; inset: 0; z-index: 4; }
+
+
+.ob-menu { position: absolute; z-index: 2; top: max(12px, env(safe-area-inset-top)); right: 14px; min-height: 44px; padding: 0 14px; border: 0; background: none; font-weight: 500; }
+.ob-sheet { position: fixed; inset: 60px 14px auto auto; width: min(300px, calc(100vw - 28px)); max-height: calc(100svh - 76px); overflow: auto; padding: 10px 20px; border: 0; border-radius: 24px; background: #fffdf8; color: #0b0b0c; box-shadow: 0 0 0 1px #0b0b0c1a, 0 18px 40px -12px #0b0b0c66; font-weight: 500; }
+.ob-sheet ul { margin: 0 0 6px; padding: 0 0 6px; list-style: none; border-bottom: 1px solid #0b0b0c1f; }
+.ob-sheet a { display: flex; align-items: center; min-height: 44px; color: inherit; font: 400 21px var(--font-title); text-decoration: none; }
+.ob-sheet a:hover { text-decoration: underline 1.5px #c9471a; }
+.ob-sheet label { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.ob-sheet input { accent-color: #b83c12; }
+
+/* Phones on their side, and zoomed-in windows: compass left, words right. */
+@media (max-height: 620px) and (min-aspect-ratio: 5/4) {
+  .ob, .ob[data-stage] { --ob-size: min(74svh, 38vw); --ob-x: 27vw; --ob-y: 50svh; }
+  .ob-line { inset-inline: 50vw 16px; top: 42svh; }
+  .ob-line-identity { top: 15svh; }
+  .ob-modes { inset-inline: 50vw 16px; top: 42svh; }
+  .ob-next { left: 73vw; }
+  .ob[data-stage=card] .ob-compass { opacity: 0; } /* no room for a lamp */
+}
+/* Short phones: the card needs the room the lamp would take. */
+@media (max-height: 630px) and (max-aspect-ratio: 5/4) {
+  .ob[data-stage=card] .ob-compass { opacity: 0; }
+  .ob-modes { top: 69svh; }
+}

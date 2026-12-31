@@ -1,5 +1,5 @@
 // Owner: shell agent. Each screen is a lazy default export.
-import { Component, lazy, Suspense, useEffect, useId, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
 import type { Health } from '../shared/types.ts';
 import { Button, CompassRose } from './instruments/index.tsx';
 import { api } from './lib/api.ts';
@@ -9,7 +9,7 @@ import { play } from './lib/sound.ts';
 import './styles/shell.css';
 
 const screens: Record<Route, LazyExoticComponent<ComponentType>> = {
-  '': lazy(() => import('./screens/landing/Landing.tsx')),
+  '': lazy(() => import('./screens/onboarding/Onboarding.tsx')),
   officer: lazy(() => import('./screens/officer/Officer.tsx')),
   traveller: lazy(() => import('./screens/traveller/Traveller.tsx')),
   atlas: lazy(() => import('./screens/atlas/Atlas.tsx')),
@@ -26,16 +26,17 @@ export function App() {
   const S = screens[route];
   const main = useRef<HTMLElement>(null);
   useEffect(() => { document.title = route ? `${NAV.find(([r]) => r === route)![1]} · ${NAME}` : NAME; }, [route]);
+  useLayoutEffect(() => { document.documentElement.toggleAttribute('data-front', !route); }, [route]);
   return (
     <>
       <button type="button" className="sh-skip" onClick={() => main.current?.focus()}>Skip to the counter</button>
-      <Header route={route} />
+      {route && <Header route={route} />}
       <main ref={main} id="main" tabIndex={-1} className="sh-main">
         <Boundary key={route}>
-          <Suspense fallback={<Loading />}><S /><Arrive /></Suspense>
+          <Suspense fallback={route ? <Loading /> : <div className="sh-blank" />}><S /><Arrive /></Suspense>
         </Boundary>
       </main>
-      <Footer />
+      {route && <Footer />}
     </>
   );
 }
