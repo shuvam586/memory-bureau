@@ -58,8 +58,7 @@ export interface Repo {
   kind: 'mongodb' | 'local';
   catalog: Catalog;
   searchState(): Promise<'atlas' | 'local' | 'unavailable'>;
-  /** Best match first, already above the match threshold. Throws when search is down. */
-  searchQuestions(text: string): Promise<Match<QuestionEntry>[]>;
+  /** Best match first. Throws when search is down. */
   searchLibrary(q: LibraryQuery): Promise<Match<LibraryEntry>[]>;
   /** Approved, and more than 12 hours old. */
   eligibleTestimonies(caseId: string): Promise<Testimony[]>;

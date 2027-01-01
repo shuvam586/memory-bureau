@@ -55,17 +55,10 @@ export const nodeSchema: z.ZodType<MemoryNode> = z.strictObject({
 
 // ---------- request bodies ----------
 export const body = {
-  newRound: z.strictObject({ minutes: z.union([z.literal(1), z.literal(2.5), z.literal(5)]), extendedTime: z.boolean().default(false) }),
+  newRound: z.strictObject({}),
   newTraveller: z.strictObject({ extendedTime: z.boolean().default(false) }),
-  ask: z.union([
-    z.strictObject({ questionId: z.string().min(1).max(80) }),
-    z.strictObject({ text: z.string().trim().min(1).max(200) }),
-  ]),
-  crossCheck: z.strictObject({ clueId: z.string().min(1).max(80) }),
-  submit: z.strictObject({
-    eraGuess: z.number().min(YEAR_MIN).max(YEAR_MAX).transform(Math.round),
-    verdict: z.enum(['real', 'fiction']), confidence: z.number().min(0.5).max(1), feeling: z.enum(FEELINGS),
-  }),
+  ask: z.strictObject({ questionId: z.string().min(1).max(80) }),
+  guess: z.strictObject({ year: playYear }),
   submitTraveller: z.strictObject({
     answers: z.array(z.strictObject({ questionId: z.string().max(80), optionId: z.string().max(80) })).max(5),
     statement: z.string().max(200).optional(),

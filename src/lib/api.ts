@@ -24,18 +24,12 @@ const id = encodeURIComponent;
 export const api = {
   health: () => call<T.Health>('/health'),
   landing: () => call<{ lines: string[] }>('/landing'),
-  questions: () => call<T.QuestionEntry[]>('/questions'),
   // officer
-  newRound: (b: { minutes: T.Minutes; extendedTime: boolean }) => call<T.OfficerRound>('/rounds', b),
-  start: (r: string) => call<T.StartResponse>(`/rounds/${id(r)}/start`, {}),
-  ask: (r: string, b: { questionId: string } | { text: string }) => call<T.AskResponse>(`/rounds/${id(r)}/ask`, b),
-  crossCheck: (r: string, clueId: string) => call<T.CrossCheckResponse>(`/rounds/${id(r)}/crosscheck`, { clueId }),
-  hint: (r: string) => call<T.HintResponse>(`/rounds/${id(r)}/hint`, {}),
-  /** Stops the clock. Idempotent. After this the final question is untimed. */
-  close: (r: string) => call<T.Timed>(`/rounds/${id(r)}/close`, {}),
-  /** Idempotent: a second submit returns the first result, never a second node. */
-  submit: (r: string, b: T.OfficerSubmission) => call<T.OfficerResult>(`/rounds/${id(r)}/submit`, b),
-  verdict: (r: string) => call<T.ExaminerVerdict>(`/rounds/${id(r)}/verdict`),
+  newRound: () => call<T.OfficerRound>('/rounds', {}),
+  /** Asking the same question again returns the same answer and does not count. */
+  ask: (r: string, questionId: string) => call<T.AskResponse>(`/rounds/${id(r)}/ask`, { questionId }),
+  /** Idempotent: a later guess returns the first result. */
+  guess: (r: string, year: number) => call<T.OfficerResult>(`/rounds/${id(r)}/guess`, { year }),
   dig: (entryId: string) => call<T.DigResponse>('/dig', { entryId }),
   // traveller
   newTraveller: (b: { extendedTime: boolean }) => call<T.TravellerRound>('/traveller', b),

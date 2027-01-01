@@ -2,30 +2,29 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PersonaEntry, QuestionEntry } from '../shared/types.ts';
 import { Ai, claudeFromEnv } from '../server/ai.ts';
 import { Digger, type Fetch } from '../server/dig.ts';
-import { calibrationOutcome, EXAMINER_LINES, examinerRules, type ExaminerFacts } from '../server/examiner.ts';
 import { hasContactDetails, revealsYear, tidy } from '../server/text.ts';
-import { fakeClaude, recordsOf, rngFrom } from './server-fixture.ts';
+import { fakeClaude, recordsOf } from './server-fixture.ts';
 
 vi.spyOn(console, 'warn').mockImplementation(() => {});
 const evidence = recordsOf.filter((r) => r.id.endsWith('-mid')).slice(0, 2);
 const [first] = evidence;
 const persona = { id: 'p', type: 'persona', name: 'Asha', year: 1983, role: 'Scorer' } satisfies PersonaEntry;
 const question = { id: 'q', type: 'question', text: 'What do you pay with?', category: 'everyday', topics: ['money'] } satisfies QuestionEntry;
-const facts: ExaminerFacts = { eraErrorYears: 4, questionsAsked: 5, confidencePercent: 80, verdict: 'fiction', fictionPercent: 100, brier: 0.04, score: 700, feeling: 'warm' };
 const ids = evidence.map((e) => e.id);
+const good = { canAnswer: true, text: 'Coins, mostly, counted twice.', usedIds: [ids[0]] };
 
 describe('requests to Claude', () => {
   it('use only parameters the model accepts, with the refusal fallback', async () => {
-    const { client, create } = fakeClaude({ json: { riddle: 'Two old friends share one drawer, Officer. Which season closed it?', usedIds: ids } });
-    expect((await new Ai({ client }).riddle(evidence)).composedBy).toBe('claude');
+    const { client, create } = fakeClaude({ json: good });
+    expect((await new Ai({ client }).reconstruct(persona, question, evidence))!.composedBy).toBe('claude');
     const [p, options] = create.mock.calls[0]!;
     expect(p).toMatchObject({ model: 'claude-opus-5-5', fallbacks: 'default', betas: ['server-side-fallback-2026-07-01'], output_config: { effort: 'low', format: { type: 'json_schema' } } });
     for (const key of ['temperature', 'top_p', 'thinking', 'tool_choice']) expect(p).not.toHaveProperty(key);
     expect(options).toMatchObject({ maxRetries: 0, timeout: expect.any(Number) });
   });
-  it('tell a riddle nothing about the year', async () => {
-    const { client, create } = fakeClaude({ json: { riddle: 'x', usedIds: [] } });
-    await new Ai({ client }).riddle(evidence);
+  it('tell a reconstruction nothing about the year', async () => {
+    const { client, create } = fakeClaude({ json: good });
+    await new Ai({ client }).reconstruct(persona, question, evidence);
     expect(create.mock.calls[0]![0].messages[0].content).not.toMatch(/19\d\d|era/);
   });
   it('carry a player\'s note as data', async () => {
@@ -41,26 +40,26 @@ describe('requests to Claude', () => {
 describe('falling back to rules', () => {
   const bad: [string, Parameters<typeof fakeClaude>[0]][] = [
     ['an error', { error: new Error('503') }], ['a refusal', { stop: 'refusal', content: [] }], ['a cut-off reply', { stop: 'max_tokens', json: {} }],
-    ['broken JSON', { content: [{ type: 'text', text: '{"riddle":' }] }], ['a wrong shape', { json: { poem: 1 } }], ['silence', { hang: true }],
-    ['a stated year', { json: { riddle: 'Two lamps were lit in 1983, Officer, by one hand.', usedIds: ids } }],
-    ['a spelled-out decade', { json: { riddle: 'Two lamps were lit in the eighties by one hand.', usedIds: ids } }],
-    ['a label', { json: { riddle: 'One of these is a rumour, Officer, so mind the lamp.', usedIds: ids } }],
-    ['an unknown source', { json: { riddle: 'Two lamps in one window, lit by one hand.', usedIds: ['rec-made-up'] } }],
+    ['broken JSON', { content: [{ type: 'text', text: '{"text":' }] }], ['a wrong shape', { json: { poem: 1 } }], ['silence', { hang: true }],
+    ['a stated year', { json: { ...good, text: 'It was 1983 and I had coins.' } }],
+    ['a spelled-out decade', { json: { ...good, text: 'In the eighties it was all coins.' } }],
+    ['a label', { json: { ...good, text: 'The coins are a rumour, Officer.' } }],
+    ['an unknown source', { json: { ...good, usedIds: ['rec-made-up'] } }], ['no source', { json: { ...good, usedIds: [] } }],
+    ['an overlong answer', { json: { ...good, text: 'x'.repeat(241) } }],
   ];
   it.each(bad)('happens on %s', async (_name, reply) => {
     const { client } = fakeClaude(reply);
-    const r = await new Ai({ client, timeoutMs: 40 }).riddle(evidence);
-    expect(r.composedBy).toBe('rules');
-    expect(r.text).toContain(first!.recall);
+    const r = await new Ai({ client, timeoutMs: 40 }).reconstruct(persona, question, evidence);
+    expect(r).toEqual({ text: first!.recall, refIds: [ids[0]], composedBy: 'rules' });
   });
   it('rests Claude for a minute after three failures', async () => {
     const { client, create } = fakeClaude({ error: new Error('down') });
     let t = 0;
     const ai = new Ai({ client, now: () => t });
-    for (let i = 0; i < 6; i++) await ai.riddle(evidence);
+    for (let i = 0; i < 6; i++) await ai.reconstruct(persona, question, evidence);
     expect(create).toHaveBeenCalledTimes(3);
     t = 61_000;
-    await ai.riddle(evidence);
+    await ai.reconstruct(persona, question, evidence);
     expect(create).toHaveBeenCalledTimes(4);
   });
 });
@@ -68,38 +67,10 @@ describe('falling back to rules', () => {
 describe('reconstruction', () => {
   const ask = (json: unknown) => new Ai({ client: fakeClaude({ json }).client }).reconstruct(persona, question, evidence);
   it('accepts a grounded answer', async () => {
-    expect(await ask({ canAnswer: true, text: 'Coins, mostly, counted twice.', usedIds: [ids[0]] })).toEqual({ text: 'Coins, mostly, counted twice.', refIds: [ids[0]], composedBy: 'claude' });
+    expect(await ask(good)).toEqual({ text: good.text, refIds: [ids[0]], composedBy: 'claude' });
   });
   it('respects a decline', async () => { expect(await ask({ canAnswer: false, text: '', usedIds: [] })).toBeNull(); });
-  it.each([
-    [{ canAnswer: true, text: 'It was 1983 and I had coins.', usedIds: [ids[0]] }], [{ canAnswer: true, text: 'Coins, mostly.', usedIds: ['elsewhere'] }],
-    [{ canAnswer: true, text: 'Coins, mostly.', usedIds: [] }], [{ canAnswer: true, text: 'x'.repeat(241), usedIds: [ids[0]] }],
-  ])('rejects %j', async (json) => { expect(await ask(json)).toMatchObject({ composedBy: 'rules', refIds: [ids[0]] }); });
-});
-
-describe('the Examiner', () => {
-  it('has plenty of lines, each verdict two sentences built on the round', () => {
-    expect(EXAMINER_LINES).toBeGreaterThanOrEqual(20);
-    const rng = rngFrom(1), seen = new Set<string>();
-    for (const eraErrorYears of [0, 1, 6, 40]) for (const [confidencePercent, brier] of [[95, 0], [95, 0.9], [55, 0.2], [75, 0.2]] as const) {
-      for (let i = 0; i < 30; i++) {
-        const text = examinerRules({ ...facts, eraErrorYears, confidencePercent, brier }, rng);
-        expect(text.match(/[.!?]["”]?(?=\s|$)/g), text).toHaveLength(2);
-        expect(text).not.toMatch(/undefined|NaN|\b1 years|\u2014/);
-        seen.add(text);
-      }
-    }
-    expect(seen.size).toBeGreaterThan(100);
-  });
-  it('does not call a wrong side calibrated', () => {
-    expect(calibrationOutcome({ ...facts, verdict: 'real', fictionPercent: 60, confidencePercent: 70, brier: 0.09 })).toBe('middling');
-  });
-  it('rejects numbers the round did not have', async () => {
-    const run = (verdict: string) => new Ai({ client: fakeClaude({ json: { verdict } }).client }).examine(facts);
-    expect((await run('You missed by 4 years. Your 80% was fair.')).composedBy).toBe('claude');
-    expect((await run('You missed by 37 years. Your 80% was fair.')).composedBy).toBe('rules');
-    expect((await run('One sentence only, at 80%.')).composedBy).toBe('rules');
-  });
+  it('has nothing to say without records', async () => { expect(await new Ai({ client: null }).reconstruct(persona, question, [])).toBeNull(); });
 });
 
 describe('moderation', () => {

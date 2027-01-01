@@ -19,24 +19,25 @@ const screens: Record<Route, LazyExoticComponent<ComponentType>> = {
 };
 const NAV: [Route, string][] = [['officer', 'Officer'], ['traveller', 'Traveller'], ['atlas', 'Atlas'], ['futures', 'Futures'], ['library', 'Sources Library'], ['about', 'About']];
 const NAME = 'Bureau of Temporal Immigration: 2035';
-const COMPACT: Route[] = ['officer', 'traveller', 'atlas'];
+const COMPACT: Route[] = ['traveller', 'atlas'];
+const BARE: Route[] = ['', 'officer']; // in the new look, full screen, with their own small menu
 
 export function App() {
   const { route } = useRoute();
-  const S = screens[route];
+  const S = screens[route], bare = BARE.includes(route);
   const main = useRef<HTMLElement>(null);
   useEffect(() => { document.title = route ? `${NAV.find(([r]) => r === route)![1]} · ${NAME}` : NAME; }, [route]);
-  useLayoutEffect(() => { document.documentElement.toggleAttribute('data-front', !route); }, [route]);
+  useLayoutEffect(() => { document.documentElement.toggleAttribute('data-front', bare); }, [bare]);
   return (
     <>
       <button type="button" className="sh-skip" onClick={() => main.current?.focus()}>Skip to the counter</button>
-      {route && <Header route={route} />}
+      {!bare && <Header route={route} />}
       <main ref={main} id="main" tabIndex={-1} className="sh-main">
         <Boundary key={route}>
-          <Suspense fallback={route ? <Loading /> : <div className="sh-blank" />}><S /><Arrive /></Suspense>
+          <Suspense fallback={!bare ? <Loading /> : <div className="sh-blank" data-paper={!!route || undefined} />}><S /><Arrive /></Suspense>
         </Boundary>
       </main>
-      {route && <Footer />}
+      {!bare && <Footer />}
     </>
   );
 }
@@ -169,7 +170,7 @@ function Footer() {
           : h && [
             h.db === 'local' ? 'Local mode: records are kept on this machine.' : 'Records are kept in the shared archive.',
             h.search === 'atlas' ? 'Search reads for meaning.' : h.search === 'local' ? 'Search runs on simple local matching.' : 'Search is out of order, but the shelves can be browsed.',
-            h.ai === 'claude' ? 'Hints and verdicts are written by Claude, an AI.' : 'Hints and verdicts are composed from fixed rules, with no AI.',
+            h.ai === 'claude' ? 'Gaps in testimony are filled by Claude, an AI.' : 'Gaps in testimony are filled from the records by fixed rules, with no AI.',
           ].join(' ')}
       </p>
       <p>This is a game. No real agency would file things this carefully.</p>

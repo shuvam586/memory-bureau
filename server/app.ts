@@ -13,7 +13,7 @@ import { Traveller } from './traveller.ts';
 import { body, query } from './validate.ts';
 
 /** Requests per minute for each address. */
-export const LIMITS = { all: 600, rounds: 60, typed: 60, ai: 40, dig: 10 };
+export const LIMITS = { all: 600, rounds: 60, ai: 40, dig: 10 };
 export interface AppOptions {
   repo: Repo; ai: Ai; now?: () => number; rng?: () => number; fetcher?: Fetch;
   distDir?: string; trustProxy?: boolean; limits?: Partial<typeof LIMITS>;
@@ -70,8 +70,7 @@ export function createApp(o: AppOptions) {
   api.use((_req, res, next) => { res.setHeader('Cache-Control', 'no-store'); next(); });
   api.use(limiter(max.all, now));
   api.use(express.json({ limit: '10kb' }));
-  const roundLimit = limiter(max.rounds, now), typedLimit = limiter(max.typed, now);
-  const aiLimit = limiter(max.ai, now), digLimit = limiter(max.dig, now);
+  const roundLimit = limiter(max.rounds, now), aiLimit = limiter(max.ai, now), digLimit = limiter(max.dig, now);
   const id = (req: Request) => String(req.params.id);
 
   api.get('/health', async (_req, res) => {
@@ -79,21 +78,14 @@ export function createApp(o: AppOptions) {
     res.json(health);
   });
   api.get('/landing', (_req, res) => { res.json({ lines: catalog.landing }); });
-  api.get('/questions', (_req, res) => { res.json(catalog.questions); });
 
   // ---------- officer ----------
   api.post('/rounds', roundLimit, async (req, res) => {
-    const b = read(body.newRound, req.body);
-    res.status(201).json(await officer.create(b.minutes, b.extendedTime));
+    read(body.newRound, req.body);
+    res.status(201).json(await officer.create());
   });
-  api.post('/rounds/:id/start', (req, res) => { res.json(officer.start(id(req))); });
-  api.post('/rounds/:id/ask', (req, res, next) => { if (req.body?.text === undefined) next(); else typedLimit(req, res, next); },
-    async (req, res) => { res.json(await officer.ask(id(req), read(body.ask, req.body))); });
-  api.post('/rounds/:id/crosscheck', async (req, res) => { res.json(await officer.crossCheck(id(req), read(body.crossCheck, req.body).clueId)); });
-  api.post('/rounds/:id/hint', aiLimit, async (req, res) => { res.json(await officer.hint(id(req))); });
-  api.post('/rounds/:id/close', (req, res) => { res.json(officer.close(id(req))); });
-  api.post('/rounds/:id/submit', async (req, res) => { res.json(await officer.submit(id(req), read(body.submit, req.body))); });
-  api.get('/rounds/:id/verdict', aiLimit, async (req, res) => { res.json(await officer.verdict(id(req))); });
+  api.post('/rounds/:id/ask', async (req, res) => { res.json(await officer.ask(id(req), read(body.ask, req.body).questionId)); });
+  api.post('/rounds/:id/guess', async (req, res) => { res.json(await officer.guess(id(req), read(body.guess, req.body).year)); });
   api.post('/dig', digLimit, async (req, res) => {
     const entry = catalog.item(read(body.dig, req.body).entryId);
     if (!entry) throw new HttpError(404, 'not_found', 'That item is not in the archive.');

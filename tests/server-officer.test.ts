@@ -1,271 +1,239 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { MAX_ASKS, QUESTIONS_DEALT, type OfficerResult, type OfficerRound } from '../shared/types.ts';
 import { Ai } from '../server/ai.ts';
-import { openLocalRepo } from '../server/localRepo.ts';
+import { dealQuestions } from '../server/officer.ts';
+import { Catalog } from '../server/repo.ts';
 import { seedData } from '../server/seedData.ts';
-import { answer, Clock, fakeClaude, seed, serve, tempDir } from './server-fixture.ts';
+import { revealsYear } from '../server/text.ts';
+import { cases, Clock, fakeClaude, rngFrom, seed, serve } from './server-fixture.ts';
 
+vi.spyOn(console, 'warn').mockImplementation(() => {});
 let s: Awaited<ReturnType<typeof serve>>;
 afterEach(() => s?.stop());
+const ask = (r: OfficerRound, questionId: string) => s.call(`/rounds/${r.roundId}/ask`, { questionId });
+const guess = (r: OfficerRound, year: number) => s.call(`/rounds/${r.roundId}/guess`, { year });
+const ids = (r: OfficerRound) => r.questions.map((q) => q.id);
+/** Opens rounds until one holds the question. */
+const openWith = async (questionId: string, caseId?: string) => {
+  for (let i = 0; i < 30; i++) { const r = await s.open(caseId); if (ids(r).includes(questionId)) return r; }
+  throw new Error(`${questionId} never dealt`);
+};
+
+describe('dealing', () => {
+  it('deals ten different questions, over all four categories, all answerable', async () => {
+    s = await serve();
+    const res = await s.call('/rounds', {});
+    expect(res.status).toBe(201);
+    const r = res.body as OfficerRound;
+    expect(new Set(ids(r)).size).toBe(QUESTIONS_DEALT);
+    expect(new Set(r.questions.map((q) => q.category)).size).toBe(4);
+    expect(ids(r)).not.toContain('q-books'); // nothing on file
+    expect(r).toMatchObject({ caseNo: expect.stringMatching(/^BTI\/2035\/\d{4}$/), persona: { name: 'Asha Test' }, note: expect.any(String) });
+  });
+  it('passes over a case that cannot fill ten, and says so when none can', async () => {
+    const thin = { ...cases[0]!, id: 'case-thin', originYear: 2030, note: 'Almost transparent.' };
+    s = await serve({ data: { ...seed, entries: [...seed.entries, thin] } });
+    for (let i = 0; i < 12; i++) expect((await s.call('/rounds', {})).body.note).not.toBe(thin.note);
+    await s.stop();
+    s = await serve({ data: { ...seed, entries: [...seed.entries.filter((e) => (e as { type: string }).type !== 'case'), thin], demoNodes: [] } });
+    expect((await s.call('/rounds', {})).status).toBe(503);
+  });
+  it('deals every real case ten questions that rest on different evidence', () => {
+    const catalog = new Catalog(seedData.entries);
+    const at = Date.now();
+    for (const c of catalog.cases) for (let n = 0; n < 15; n++) {
+      const files = seedData.testimonies.filter((t) => t.caseId === c.id).map((t) => ({ ...t, createdAt: new Date(at).toISOString() }));
+      const dealt = dealQuestions(c, catalog, rngFrom(n), files);
+      expect(dealt, c.id).toHaveLength(QUESTIONS_DEALT);
+      expect(new Set(dealt!.map((d) => d.question.id)).size).toBe(QUESTIONS_DEALT);
+      const perCategory = new Map<string, number>();
+      for (const { question: { category } } of dealt!) perCategory.set(category, (perCategory.get(category) ?? 0) + 1);
+      expect(perCategory.size, c.id).toBe(4);
+      expect(Math.max(...perCategory.values()), c.id).toBeLessThanOrEqual(4);
+      const texts = dealt!.map((d) => d.told?.text ?? d.evidence[0]!.recall);
+      expect(new Set(texts).size, c.id).toBe(QUESTIONS_DEALT);
+      for (const t of texts) expect(revealsYear(t), t).toBe(false);
+      const refs = dealt!.flatMap((d) => d.told?.refIds ?? d.evidence.map((e) => e.id));
+      expect(new Set(refs).size, c.id).toBe(refs.length);
+      expect(dealt!.filter((d) => d.told).length, c.id).toBeGreaterThanOrEqual(5);
+      for (const d of dealt!) for (const e of d.evidence) expect(e.eraStart <= c.originYear && c.originYear <= e.eraEnd, e.id).toBe(true);
+    }
+  });
+});
 
 describe('asking', () => {
-  it('answers from testimony, by question id and by typed text', async () => {
+  it('answers from testimony first, and from a record of the era where there is none', async () => {
+    s = await serve();
+    const r = await openWith('q-money');
+    expect((await ask(r, 'q-money')).body).toEqual({ asked: 1, answer: {
+      questionId: 'q-money', questionText: 'What do you remember about money?', category: 'everyday', text: 'I counted my change twice.', stamp: 'testimony',
+    } });
+    const p = await openWith('q-phone');
+    expect((await ask(p, 'q-phone')).body.answer).toMatchObject({ stamp: 'reconstructed', composedBy: 'rules', text: 'I still have the mid phone thing in a drawer.' });
+  });
+  it('gives the same answer again without counting it, even once all eight are spent or the year is named', async () => {
     s = await serve();
     const r = await s.open();
-    const a = (await s.call(`/rounds/${r.roundId}/ask`, { questionId: 'q-money' })).body;
-    expect(a).toMatchObject({ status: 'answered', clue: { stamp: 'testimony', text: 'I counted my change twice.' } });
-    expect(a.matched).toBeUndefined();
-    const typed = (await s.call(`/rounds/${r.roundId}/ask`, { text: 'which songs were you humming' })).body;
-    expect(typed).toMatchObject({ status: 'answered', matched: { questionId: 'q-music', engine: 'local' } });
-    expect(typed.matched.score).toBeGreaterThan(0);
+    const first = (await ask(r, ids(r)[0]!)).body;
+    expect((await ask(r, ids(r)[0]!)).body).toEqual(first);
+    for (const q of ids(r).slice(1, MAX_ASKS)) await ask(r, q);
+    expect((await ask(r, ids(r)[0]!)).body).toEqual({ ...first, asked: MAX_ASKS });
+    await guess(r, 1984);
+    expect((await ask(r, ids(r)[0]!)).body).toEqual({ ...first, asked: MAX_ASKS });
   });
-  it('repeats without charging, and gives the same card back', async () => {
+  it('refuses questions that were not dealt', async () => {
     s = await serve();
-    const { roundId } = await s.open();
-    const first = (await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-money' })).body;
-    const again = (await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-money' })).body;
-    expect(again).toMatchObject({ status: 'repeat', clue: { id: first.clue.id }, remainingMs: first.remainingMs });
+    const r = await s.open();
+    for (const q of ['q-books', 'q-nope', 'rec-money-mid']) expect(await ask(r, q)).toMatchObject({ status: 400, body: { code: 'bad_request' } });
+    expect((await ask(r, ids(r)[0]!)).body.asked).toBe(1);
   });
-  it('reconstructs an uncovered answer from a record of the right era, labelled as rules', async () => {
+  it('stops at eight, one at a time', async () => {
     s = await serve();
-    const { roundId } = await s.open();
-    const a = (await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-phone' })).body;
-    expect(a.clue).toMatchObject({ stamp: 'reconstructed', composedBy: 'rules', text: 'I still have the mid phone thing in a drawer.' });
+    const r = await s.open();
+    for (const [i, q] of ids(r).slice(0, MAX_ASKS).entries()) expect((await ask(r, q)).body.asked).toBe(i + 1);
+    for (const q of ids(r).slice(MAX_ASKS)) expect(await ask(r, q)).toMatchObject({ status: 409, body: { code: 'round_closed' } });
   });
-  it('declines when the era has nothing on the subject, and never uses the claim itself', async () => {
-    s = await serve();
-    const { roundId } = await s.open('case-real');
-    expect((await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-books' })).body.status).toBe('declined');
-    expect((await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-film' })).body.status).toBe('declined');
+  it('stops at eight however many arrive at once, and counts doubles once', async () => {
+    const slow = { beta: { messages: { create: async () => { await new Promise((f) => setTimeout(f, 20)); throw new Error('down'); } } } };
+    s = await serve({ ai: new Ai({ client: slow as never }) });
+    const r = await s.open();
+    const all = await Promise.all([...ids(r), ...ids(r)].map((q) => ask(r, q)));
+    expect(all.filter((x) => x.status === 200)).toHaveLength(MAX_ASKS * 2);
+    expect(all.filter((x) => x.status === 409)).toHaveLength(4);
+    expect((await guess(r, 1984)).body).toMatchObject({ asked: MAX_ASKS });
   });
-  it('says so when nothing matches, and when search is down', async () => {
-    const repo = await openLocalRepo(seed, await tempDir());
-    s = await serve({ repo });
-    const { roundId } = await s.open();
-    expect((await s.call(`/rounds/${roundId}/ask`, { text: 'blorple the snargle' })).body).toMatchObject({ status: 'unmatched', message: expect.stringMatching(/dial/) });
-    repo.searchQuestions = async () => { throw new Error('index gone'); };
-    const down = (await s.call(`/rounds/${roundId}/ask`, { text: 'what did you eat' })).body;
-    expect(down).toMatchObject({ status: 'searchFailed', message: expect.stringMatching(/dials still work/) });
-    expect(down.clue).toBeUndefined();
+  it('calls Claude once for a question asked twice at once', async () => {
+    const { client, create } = fakeClaude({ json: { canAnswer: true, text: 'The telephone lived in the hall and we dressed for it.', usedIds: ['rec-phone-mid'] } });
+    s = await serve({ ai: new Ai({ client }) });
+    const r = await openWith('q-phone');
+    expect(create).not.toHaveBeenCalled(); // nothing is written before it is asked for
+    const [a, b] = await Promise.all([ask(r, 'q-phone'), ask(r, 'q-phone')]);
+    expect(a!.body).toEqual(b!.body);
+    expect(a!.body).toMatchObject({ asked: 1, answer: { stamp: 'reconstructed', composedBy: 'claude', text: expect.stringMatching(/hall/) } });
+    expect(create).toHaveBeenCalledTimes(1);
   });
-  it('stamps a player testimony as a player\'s, only once it is 12 hours old', async () => {
+  it.each([
+    ['fails', { error: new Error('503') }], ['cannot answer', { json: { canAnswer: false, text: '', usedIds: [] } }],
+    ['names the year', { json: { canAnswer: true, text: 'It was 1983, by telephone.', usedIds: ['rec-phone-mid'] } }],
+  ])('still answers, by the rules, when Claude %s', async (_n, reply) => {
+    s = await serve({ ai: new Ai({ client: fakeClaude(reply).client }) });
+    const r = await openWith('q-phone');
+    expect((await ask(r, 'q-phone')).body.answer).toMatchObject({ composedBy: 'rules', text: 'I still have the mid phone thing in a drawer.' });
+  });
+  it('stamps a player testimony as a player\'s, only once it is approved and 12 hours old', async () => {
     const clock = new Clock();
     s = await serve({ clock, data: { ...seed, testimonies: [] } });
     const add = (id: string, status: 'approved' | 'pending', questionId: string) => s.repo.addTestimony({
       id, caseId: 'case-fiction', originYear: 1983, origin: 'player', status, createdAt: new Date(clock.now()).toISOString(),
-      answers: [{ questionId, text: 'A stranger wrote this.', refIds: ['rec-money-mid'] }],
+      answers: [{ questionId, text: `A stranger wrote ${id}.`, refIds: ['rec-money-mid'] }],
     });
-    await add('t1', 'approved', 'q-money');
-    await add('t2', 'pending', 'q-food');
+    await add('one', 'approved', 'q-money');
+    await add('two', 'pending', 'q-food');
     clock.tick(11 * 3_600_000);
-    const early = await s.open('case-fiction');
-    expect((await s.call(`/rounds/${early.roundId}/ask`, { questionId: 'q-money' })).body.clue.stamp).toBe('reconstructed');
+    expect((await ask(await openWith('q-money', 'case-fiction'), 'q-money')).body.answer.stamp).toBe('reconstructed');
     clock.tick(2 * 3_600_000);
-    const later = await s.open('case-fiction');
-    expect((await s.call(`/rounds/${later.roundId}/ask`, { questionId: 'q-money' })).body.clue).toMatchObject({ stamp: 'player', text: 'A stranger wrote this.' });
-    expect((await s.call(`/rounds/${later.roundId}/ask`, { questionId: 'q-food' })).body.clue.stamp).toBe('reconstructed');
+    expect((await ask(await openWith('q-money', 'case-fiction'), 'q-money')).body.answer).toMatchObject({ stamp: 'player', text: 'A stranger wrote one.' });
+    expect((await ask(await openWith('q-food', 'case-fiction'), 'q-food')).body.answer.stamp).toBe('reconstructed');
+  });
+  it('skips testimony that names a year or rests on nothing we hold', () => {
+    const catalog = new Catalog(seed.entries);
+    const t = (text: string, refIds: string[]) => [{
+      id: 't', caseId: 'case-fiction', originYear: 1983, origin: 'authored' as const, status: 'approved' as const, createdAt: '2035-01-01T00:00:00.000Z',
+      answers: [{ questionId: 'q-claim', text, refIds }],
+    }];
+    const dealtClaim = (files: ReturnType<typeof t>) => Array.from({ length: 20 }, (_, n) => dealQuestions(cases[0]!, catalog, rngFrom(n), files)!)
+      .some((d) => d.some((x) => x.question.id === 'q-claim'));
+    expect(dealtClaim(t('The one with the eyewear.', ['rum-monocle']))).toBe(true);
+    expect(dealtClaim(t('It was 1983 and he had eyewear.', ['rum-monocle']))).toBe(false);
+    expect(dealtClaim(t('The one with the eyewear.', ['rec-gone']))).toBe(false);
   });
 });
 
-describe('cross-check', () => {
-  const check = async (caseId: string, questionId: string) => {
-    const { roundId } = await s.open(caseId);
-    const { clue, remainingMs } = (await s.call(`/rounds/${roundId}/ask`, { questionId })).body;
-    const c = (await s.call(`/rounds/${roundId}/crosscheck`, { clueId: clue.id })).body;
-    expect(remainingMs - c.remainingMs).toBe(10_000);
-    return c;
-  };
-  it('compares the records with the papers', async () => {
+describe('guessing', () => {
+  it('needs at least one question, and the refusal does not use the guess up', async () => {
     s = await serve();
-    expect((await check('case-real', 'q-money')).verdict).toBe('fits');
-    expect((await check('case-fiction', 'q-money')).verdict).toBe('conflicts');
-    expect((await check('case-real', 'q-music')).verdict).toBe('unsupported');
+    const r = await s.open('case-fiction');
+    expect(await guess(r, 1983)).toMatchObject({ status: 409, body: { code: 'bad_request', error: expect.stringMatching(/at least one question/) } });
+    await ask(r, ids(r)[0]!);
+    expect((await guess(r, 1983)).body.score.total).toBe(1000);
   });
-  it('says exactly the same about the claim whether it is real or fiction', async () => {
+  it('gives one result however many guesses arrive, together or later', async () => {
     s = await serve();
-    const real = await check('case-real', 'q-claim'), fiction = await check('case-fiction', 'q-claim');
-    expect({ ...real, remainingMs: 0 }).toEqual({ ...fiction, remainingMs: 0 });
+    const r = await s.open('case-fiction');
+    await ask(r, ids(r)[0]!);
+    const many = await Promise.all(Array.from({ length: 6 }, (_, i) => guess(r, 1950 + i)));
+    const later = await guess(r, 1983);
+    expect(many[0]!.status).toBe(200);
+    for (const x of [...many, later]) expect(x.body).toEqual(many[0]!.body);
   });
-  it('charges once for the same card and refuses unknown cards', async () => {
+  it('closes questioning', async () => {
     s = await serve();
-    const { roundId } = await s.open();
-    const { clue } = (await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-money' })).body;
-    const [a, b] = await Promise.all([1, 2].map(() => s.call(`/rounds/${roundId}/crosscheck`, { clueId: clue.id })));
-    expect(a!.body).toEqual(b!.body);
-    expect((await s.call(`/rounds/${roundId}/crosscheck`, { clueId: 'c_nope' })).status).toBe(400);
+    const r = await s.open();
+    await ask(r, ids(r)[0]!);
+    await guess(r, 1984);
+    expect(await ask(r, ids(r)[1]!)).toMatchObject({ status: 409, body: { code: 'round_closed' } });
   });
-});
-
-describe('the clock', () => {
-  it('runs only from start, charges real time, and closes at zero', async () => {
+  it('reveals the year, the score and the dated evidence in the order asked', async () => {
     s = await serve();
-    const { roundId } = (await s.call('/rounds', { minutes: 1, extendedTime: true })).body;
-    s.clock.tick(20_000);
-    expect((await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-money' })).status).toBe(409);
-    expect((await s.call(`/rounds/${roundId}/start`, {})).body.remainingMs).toBe(90_000);
-    s.clock.tick(30_000);
-    expect((await s.call(`/rounds/${roundId}/start`, {})).body.remainingMs).toBe(60_000);
-    s.clock.tick(60_000);
-    for (const [path, body] of [['ask', { questionId: 'q-money' }], ['ask', { text: 'food' }], ['hint', {}], ['crosscheck', { clueId: 'x' }]] as const) {
-      const r = await s.call(`/rounds/${roundId}/${path}`, body);
-      expect([r.status, r.body.code]).toEqual([409, 'round_closed']);
-    }
-    const out = await s.call(`/rounds/${roundId}/submit`, answer);
-    expect(out.status).toBe(200);
-    expect(out.body.score.time).toBe(0);
+    const r = await openWith('q-music', 'case-fiction');
+    const order = ['q-music', ...ids(r).filter((q) => q !== 'q-music').slice(0, 3)];
+    const answers = [];
+    for (const q of order) answers.push((await ask(r, q)).body.answer);
+    const out = (await guess(r, 1985)).body as OfficerResult;
+    expect(out).toMatchObject({ roundId: r.roundId, originYear: 1983, guess: 1985, errorYears: 2, asked: 4, score: { year: 623, thrift: 125, total: 748 } });
+    expect(out.answers.map((a) => a.answer)).toEqual(answers);
+    expect(out.answers[0]!.items).toEqual([expect.objectContaining({
+      entryId: 'rum-song', kind: 'rumour', actualVersion: expect.any(String), eraStart: 1975, eraEnd: 1990, sources: [expect.anything()],
+    })]);
   });
-  it('does not charge time spent waiting on the model', async () => {
-    const clock = new Clock();
-    const slow = { beta: { messages: { create: async () => { clock.tick(7000); throw new Error('down'); } } } };
-    s = await serve({ clock, ai: new Ai({ client: slow as never, now: clock.now }) });
-    const { roundId } = await s.open();
-    expect((await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-phone' })).body).toMatchObject({ remainingMs: 60_000, clue: { composedBy: 'rules' } });
-    clock.tick(1000);
-    expect((await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-phone' })).body.remainingMs).toBe(59_000);
-  });
-  it('close stops the clock, and closing twice changes nothing', async () => {
+  it('leaves no mark on the Atlas', async () => {
     s = await serve();
-    const { roundId } = await s.open();
-    s.clock.tick(5000);
-    expect((await s.call(`/rounds/${roundId}/close`, {})).body.remainingMs).toBe(55_000);
-    s.clock.tick(5000);
-    expect((await s.call(`/rounds/${roundId}/close`, {})).body.remainingMs).toBe(55_000);
-    expect((await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-money' })).body.code).toBe('round_closed');
+    const addNode = vi.spyOn(s.repo, 'addNode');
+    const r = await s.open();
+    await ask(r, ids(r)[0]!);
+    await guess(r, 1984);
+    expect(addNode).not.toHaveBeenCalled();
+    expect((await s.call('/nodes')).body).toMatchObject({ total: 4, nodes: [{ mode: 'officer' }, {}, {}, {}] }); // older officer marks stay readable
   });
-  it('a penalty never takes the clock below zero', async () => {
+  it('has no clock, but forgets a round after 30 idle minutes', async () => {
     s = await serve();
-    const { roundId } = await s.open();
-    s.clock.tick(56_000);
-    expect((await s.call(`/rounds/${roundId}/hint`, {})).body).toMatchObject({ status: 'riddle', remainingMs: 0 });
-    expect((await s.call(`/rounds/${roundId}/hint`, {})).status).toBe(409);
-  });
-  it('forgets rounds after 30 idle minutes', async () => {
-    s = await serve();
-    const { roundId } = await s.open();
+    const r = await s.open();
+    s.clock.tick(29 * 60_000);
+    expect((await ask(r, ids(r)[0]!)).status).toBe(200);
+    s.clock.tick(29 * 60_000);
+    expect((await ask(r, ids(r)[1]!)).status).toBe(200);
     s.clock.tick(31 * 60_000);
-    expect(await s.call(`/rounds/${roundId}/submit`, answer)).toMatchObject({ status: 404, body: { code: 'round_expired' } });
+    expect(await guess(r, 1984)).toMatchObject({ status: 404, body: { code: 'round_expired' } });
   });
 });
 
-describe('hints', () => {
-  it('uses two records of the era, then declines for free when they run out', async () => {
-    s = await serve();
-    const { roundId } = await s.open('case-real'); // five usable records: two riddles, one left over
-    const texts: string[] = [];
-    for (let i = 0; i < 2; i++) {
-      const h = (await s.call(`/rounds/${roundId}/hint`, {})).body;
-      expect(h).toMatchObject({ status: 'riddle', composedBy: 'rules' });
-      expect(h.text.match(/the mid \w+ thing/g)).toHaveLength(2);
-      expect(h.text).not.toMatch(/film|\d{4}/);
-      texts.push(h.text);
-    }
-    expect(texts[0]).not.toBe(texts[1]);
-    expect((await s.call(`/rounds/${roundId}/hint`, {})).body).toMatchObject({ status: 'declined', remainingMs: 40_000 });
-  });
-});
-
-describe('submitting', () => {
-  it('saves one node however many submits arrive, together or later', async () => {
-    s = await serve();
-    const { roundId } = await s.open('case-fiction');
-    const { clue } = (await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-music' })).body;
-    const many = await Promise.all(Array.from({ length: 6 }, (_, i) => s.call(`/rounds/${roundId}/submit`, { ...answer, eraGuess: 1980 + i })));
-    const later = await s.call(`/rounds/${roundId}/submit`, { ...answer, verdict: 'real' });
-    for (const r of [...many, later]) expect(r.body).toEqual(many[0]!.body);
-    const mine = (await s.call('/nodes')).body.nodes.filter((n: { isDemo: boolean }) => !n.isDemo);
-    expect(mine).toHaveLength(1);
-    const { body } = many[0]!;
-    expect(body).toMatchObject({ originYear: 1983, node: { belief: 0.8, fictionScore: 1, mode: 'officer', questionsAsked: 1, category: 'culture' }, central: { kind: 'rumour', actualVersion: expect.any(String) } });
-    expect(body.brier).toBeCloseTo(0.04);
-    expect(body.clues).toEqual([{ clue, items: [expect.objectContaining({ entryId: 'rum-song', actualVersion: expect.any(String), sources: [expect.anything()] })] }]);
-  });
-  it('lets the player retry after a failed save, still with one node', async () => {
-    const repo = await openLocalRepo(seed, await tempDir());
-    const real = repo.addNode;
-    let fail = true;
-    repo.addNode = async (n) => { await real(n); if (fail) { fail = false; throw new Error('disk'); } };
-    s = await serve({ repo });
-    const { roundId } = await s.open();
-    expect((await s.call(`/rounds/${roundId}/submit`, answer))).toMatchObject({ status: 500, body: { code: 'server' } });
-    expect((await s.call(`/rounds/${roundId}/submit`, answer)).status).toBe(200);
-    expect((await repo.recentNodes(500)).total).toBe(5);
-  });
-  it('gives the Examiner\'s verdict only afterwards, and the same one each time', async () => {
-    s = await serve();
-    const { roundId } = await s.open();
-    expect((await s.call(`/rounds/${roundId}/verdict`)).status).toBe(409);
-    await s.call(`/rounds/${roundId}/submit`, answer);
-    const v = (await s.call(`/rounds/${roundId}/verdict`)).body;
-    expect(v.composedBy).toBe('rules');
-    expect((await s.call(`/rounds/${roundId}/verdict`)).body).toEqual(v);
-  });
-  it('keeps nodes across a restart', async () => {
-    s = await serve();
-    const { roundId } = await s.open();
-    const { body } = await s.call(`/rounds/${roundId}/submit`, answer);
-    const again = await openLocalRepo(seed, s.dir, s.clock.now);
-    expect(await again.node(body.node.id)).toMatchObject({ id: body.node.id, isDemo: false });
-  });
-});
-
-describe('secrets before submit', () => {
-  it.each(['case-fiction', 'case-real'])('%s: no response gives anything away', async (caseId) => {
-    s = await serve();
-    const seen: unknown[] = [];
-    const keep = async (path: string, body?: unknown) => { const r = await s.call(path, body); seen.push(r.body); return r.body; };
-    const { papersStart: _a, papersEnd: _b, caseNo: _c, ...opened } = await s.open(caseId, 5);
-    seen.push(opened);
-    const r = `/rounds/${opened.roundId}`;
-    const bank = await keep('/questions');
-    for (const q of bank) {
-      const a = await keep(`${r}/ask`, { questionId: q.id });
-      if (a.clue) await keep(`${r}/crosscheck`, { clueId: a.clue.id });
-    }
-    await keep(`${r}/ask`, { text: 'music' });
-    await keep(`${r}/ask`, { text: 'zzz qqq' });
-    for (let i = 0; i < 4; i++) await keep(`${r}/hint`, {});
-    await keep(`${r}/close`, {});
-    await keep(`${r}/verdict`);
-    const text = JSON.stringify(seen);
-    expect(text).not.toMatch(/originYear|fictionScore|refIds|entryId|centralClaim|actualVersion|eraStart|eraEnd|"kind"|"sources"/);
-    expect(text).not.toMatch(/\brec-|\brum-|case-fiction|case-real/);
-    expect(text).not.toMatch(/\b(19|20)\d\d\b/);
-    expect(text).not.toMatch(/rumour|fiction|Mandela/i);
-  });
-  it('holds for every real case, whichever question is asked', async () => {
-    s = await serve({ data: seedData, limits: { all: 1e6, rounds: 1e6, ai: 1e6 } });
-    const bank = (await s.call('/questions')).body;
-    const dealt = new Set<string>();
-    for (let i = 0; i < 400 && dealt.size < s.repo.catalog.cases.length; i++) {
-      const { papersStart: _a, papersEnd: _b, caseNo: _c, durationMs: _d, ...opened } = (await s.call('/rounds', { minutes: 5, extendedTime: false })).body;
-      if (dealt.has(opened.claimText)) continue;
-      dealt.add(opened.claimText);
-      const r = `/rounds/${opened.roundId}`;
-      await s.call(`${r}/start`, {});
+describe('secrets before the guess', () => {
+  it('holds for every real case: all ten answers, and no year, evidence or case id', async () => {
+    s = await serve({ data: seedData, limits: { all: 1e6, rounds: 1e6 } });
+    const { catalog } = s.repo;
+    const dealt = new Set<string>(), asked = new Map<string, Set<string>>();
+    for (let i = 0; i < 400 && (dealt.size < catalog.cases.length || [...asked.values()].some((a) => a.size < QUESTIONS_DEALT)); i++) {
+      const r = (await s.call('/rounds', {})).body as OfficerRound;
+      const { roundId: _r, caseNo: _c, ...opened } = r; // random, so their digits can look like years
+      const c = catalog.cases.find((x) => x.note === opened.note)!;
+      dealt.add(c.id);
+      const mine = asked.get(c.id) ?? new Set();
+      asked.set(c.id, mine);
       const seen: unknown[] = [opened];
-      for (const q of bank) {
-        const { remainingMs: _r, ...a } = (await s.call(`${r}/ask`, { questionId: q.id })).body;
-        seen.push(a);
+      seen.push((await guess(r, 1984)).body); // refused: nothing asked yet
+      for (const q of [...ids(r)].sort((a, b) => +mine.has(a) - +mine.has(b))) {
+        const { status, body } = await ask(r, q);
+        if (status === 200) { mine.add(q); expect(body.answer.text.trim(), q).not.toBe(''); }
+        seen.push(body);
       }
-      const { remainingMs: _r, ...h } = (await s.call(`${r}/hint`, {})).body;
-      seen.push(h);
       const text = JSON.stringify(seen);
-      expect(text, opened.claimText).not.toMatch(/\b(19|20)\d\d\b/);
-      expect(text, opened.claimText).not.toMatch(/originYear|fictionScore|refIds|entryId|actualVersion|eraStart|"kind"/);
-      for (const e of s.repo.catalog.library) expect(text.includes(`"${e.id}"`), e.id).toBe(false);
+      expect(revealsYear(text), c.id).toBe(false);
+      expect(text, c.id).not.toMatch(/originYear|papersStart|claimText|caseId|fictionScore|refIds|entryId|actualVersion|eraStart|eraEnd|"kind"|"sources"|evidence/);
+      for (const e of [...catalog.library, ...catalog.cases]) expect(text.includes(`"${e.id}"`), e.id).toBe(false);
+      const { body } = await guess(r, 1984);
+      expect(body).toMatchObject({ originYear: c.originYear, asked: MAX_ASKS });
+      for (const a of body.answers) expect(a.items.length).toBeGreaterThan(0);
     }
-    expect(dealt.size).toBe(s.repo.catalog.cases.length);
+    expect(dealt.size).toBe(catalog.cases.length);
   }, 60_000);
-  it('gives clues ids that carry no meaning', async () => {
-    s = await serve();
-    const { roundId } = await s.open();
-    const { clue } = (await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-money' })).body;
-    expect(clue.id).toMatch(/^c_[0-9a-f]{32}$/);
-  });
-});
-
-it('uses Claude\'s reconstruction when it is grounded', async () => {
-  const { client } = fakeClaude({ json: { canAnswer: true, text: 'The telephone lived in the hall and we dressed for it.', usedIds: ['rec-phone-mid'] } });
-  s = await serve({ ai: new Ai({ client }) });
-  const { roundId } = await s.open();
-  expect((await s.call(`/rounds/${roundId}/ask`, { questionId: 'q-phone' })).body.clue).toMatchObject({ stamp: 'reconstructed', composedBy: 'claude' });
 });

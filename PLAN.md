@@ -1,7 +1,7 @@
 # Memory Bureau 2035: The Bureau of Temporal Immigration
 
 ## Concept
-A single-player browser deduction game set in a 2035 time-travel immigration office. Every crossing blurs a traveller's memory. As the Officer, you question a traveller's recorded testimony to work out which era they came from, then bet on whether the memory at the heart of the case was real or a Mandela-effect fiction. Every round becomes a node in a shared Memory Atlas showing how the player community remembers, misremembers and calibrates.
+A single-player browser deduction game set in a 2035 time-travel immigration office. Every crossing blurs a traveller's memory. As the Officer, you question a traveller's recorded testimony and name the year they came from. As the Traveller, you answer for a year that is not yours, then bet on whether a memory was real or a Mandela-effect fiction. Every Traveller round becomes a node in a shared Memory Atlas showing how the player community remembers, misremembers and calibrates.
 
 Problem: people increasingly can't tell what they know from what they absorbed (misinformation effect, Mandela effect, AI content). The game trains calibration: knowing which memories are fact and which are story. Fiction is never the villain; it is loved, but labelled.
 
@@ -11,32 +11,27 @@ Problem: people increasingly can't tell what they know from what they absorbed (
 - rumour: text, actualVersion, category, eraTag, fictionScore 0-1 (partial truths allowed, e.g. Hesse's Siddhartha vs the historical Gotama ~0.6), sources, clearly labelled fiction.
 - question: text, category. case: personaId, originYear, centralClaimId, note. persona: name, year, role. landingLine: approved text.
 2. testimonies: caseId, originYear, answers (bounded list), origin = authored | player | reconstructed, status = approved | pending, server-owned createdAt. TTL index deletes pending testimonies after 7 days. Only approved testimonies with createdAt older than 12 hours are eligible for cases.
-3. memoryNodes: caseId, fictionScore (x), belief (y = stated chance it was fiction), confidence, feeling, mode, eraErrorYears, questionsAsked, score, isDemo, server createdAt.
+3. memoryNodes: caseId, fictionScore (x), belief (y = stated chance it was fiction), confidence, feeling, mode, eraErrorYears, questionsAsked, score, isDemo, server createdAt. Written by Traveller rounds only. Nodes with mode officer come from the demo data and the former Officer mode, and stay readable.
 
 Keep sources, answers and all arrays small and bounded. Validate every write in app code before saving.
 
 ## Atlas Search (managed)
-- Free-form officer questions are matched by meaning to the nearest bank question with managed collection search (platform-managed embeddings), so the testimony can answer.
-- Sources Library: keyword, fuzzy and meaning search over records and rumours, showing the returned relevance scores.
+- Sources Library: keyword, fuzzy and meaning search (platform-managed embeddings) over records and rumours, showing the returned relevance scores.
 - If search fails, say so plainly and fall back to category browsing.
 
 ## AI features (grounded and user-triggered)
-- The Archivist (Betal): a riddle-style hint built only from evidence retrieved for the current case. Costs 10 s. Never reveals the real/fiction label. If evidence is insufficient, Betal declines in character.
-- Reconstructed testimony: if the stored testimony doesn't cover a question, the AI answers in persona using only that era's records, stamped "RECONSTRUCTED", or declines if evidence is thin. Solves the cold start.
-- The Examiner: a two-sentence, dry, funny verdict after each round, based on the round's actual data.
+- Reconstructed testimony: if the stored testimony doesn't cover a dealt question, the AI answers in persona using only that era's records, stamped "RECONSTRUCTED". If it is off, fails or finds the records too thin, fixed rules give a record's own recollection, so there is always an answer. Solves the cold start.
 - Moderation: player text is AI-reviewed before storage and shown to others only after approval. The About page notes moderation is not perfect.
-- Dig deeper: after a reveal, an optional button finds at most 3 attributable public-web sources on that item.
+- Dig deeper: an endpoint (POST /api/dig) that finds at most 3 attributable public-web sources on one archive item. No screen uses it at present.
 
 ## Officer mode (main loop)
-1. Briefing: choose 1, 2.5 or 5 minutes (1 min default).
-2. Case file: blurred silhouette, persona note, central claim (e.g. "I clearly remember the Monopoly man's monocle").
-3. Ask questions from 4 category dials or type your own. Each answer becomes a clue card.
-4. Memory blur: clue cards fade after 20 s unless anchored. 3 anchors per round.
-5. Cross-check a clue against the Record (costs 10 s): shows whether it fits the claimed era.
-6. Era guess on a year dial (1940-2035).
-7. Final question: "Was the central claim real or fiction?" plus confidence slider (50-100%) and feeling tag (warm, uneasy, funny, nostalgic).
-8. Score = era accuracy + question efficiency + time left + Brier-style calibration bonus (honest uncertainty beats a confident wrong answer).
-9. The node flies into the Atlas. Then the Sources reveal shows the stored sources for every clue used; fiction items show their actual version. Submit buttons disable after one save so a round cannot create duplicate nodes.
+1. A traveller arrives with a name, a role and a note on how they turned up. No clock.
+2. Ten questions are dealt, spread over everyday life, tech, events and culture. Every one has an answer, resting on different evidence where the file allows. Their order says nothing about which are useful.
+3. Ask up to 8, one at a time, and read the answers. Asking one again costs nothing.
+4. After at least one answer, name the year (1940-2035). One guess.
+5. Score out of 1000: up to 800 for the year, for the exact year and decaying with distance, and up to 200 for thrift, full for up to 3 questions and gone at 8, scaled by how good the guess was.
+6. The reveal gives the true year and, for each answer, the evidence behind it with its years and sources. Fiction shows its actual version.
+7. The server holds the truth. Nothing before the guess gives away the year, the case or the evidence. No Atlas node is written, because this mode asks for no belief.
 
 ## Traveller mode (short)
 1. Assigned a random origin year and persona. A dossier memory card shows for 12 s, then blurs.
@@ -47,7 +42,7 @@ Keep sources, answers and all arrays small and bounded. Validate every write in 
 ## Memory Atlas
 - Scatterplot: x = how fictional the claim actually was, y = how fictional the player believed it was. Diagonal = calibrated; off-diagonal = the Mandela zone.
 - Colour runs reddish purple (real) to bluish purple (fiction), with shape too (circle real, diamond fiction, half-filled partial). Feeling shows as a soft halo.
-- Legend hidden until the player's first completed round, then revealed with a short explanation.
+- Legend hidden until the player's first completed Traveller round, then revealed with a short explanation.
 - Filters: mode, category, era, demo vs player. "Full Moon" toggle shows a density/constellation view.
 - Click a node for an anonymised case summary and sources.
 - Fetch a bounded recent set of nodes (e.g. latest 500) and compute density grids and stats in the browser. Always state the sample size and time range shown.
@@ -77,4 +72,4 @@ Anonymous browser session only, no accounts or personal data. Benign misinformat
 Shape + colour encoding, full keyboard play, reduced-motion option, +50% timer option, legible type.
 
 ## Design & aesthetics
-Ornate, circular astrolabe-inspired interface on tea-stained cream map parchment (#F1EAD4) with delicate concentric cartographic lines, pointed compass roses and brass engravings, all original SVG/CSS. Tactile circular gears, pointed brass needles (#D48817), deep ink (#151C28), cosmic vermilion (#C83E2C) and Mandela violet (#4C1D95) blend 1970s Indian government bureaucracy with playful, unhinged retro-futurist time-agency sci-fi. Header: "BUREAU OF TEMPORAL IMMIGRATION: 2035" in Newsreader Bold with violet rubber-stamp marks. Two-column officer dashboard. Left: brass-rimmed frosted-glass lens with a blurred traveller portrait, Anchor Device stability gauge with brass needles, perforated ticket clue cards with push-pins fading into violet blur, and Betal's riddle-box with a pointed star. Right: 4 circular brass category dials (Everyday Life, Tech, Events, Culture), a pointed compass era timeline, an orbital 50-100% calibration slider, and the circular Memory Atlas framed by astrolabe rings and star markers, with tabs for the three futures and emotion halo tags. Newsreader Bold titles (44px), Funnel Display Bold body (15px).
+Ornate, circular astrolabe-inspired interface on tea-stained cream map parchment (#F1EAD4) with delicate concentric cartographic lines, pointed compass roses and brass engravings, all original SVG/CSS. Tactile circular gears, pointed brass needles (#D48817), deep ink (#151C28), cosmic vermilion (#C83E2C) and Mandela violet (#4C1D95) blend 1970s Indian government bureaucracy with playful, unhinged retro-futurist time-agency sci-fi. Header: "BUREAU OF TEMPORAL IMMIGRATION: 2035" in Newsreader Bold with violet rubber-stamp marks. Instruments: a brass-rimmed frosted-glass lens with a blurred traveller portrait, rubber stamps, an orbital 50-100% calibration slider, and the circular Memory Atlas framed by astrolabe rings and star markers, with tabs for the three futures and emotion halo tags. Newsreader Bold titles (44px), Funnel Display Bold body (15px).

@@ -12,9 +12,8 @@ config({ path: resolve(root, '.env'), quiet: true });
 const env = process.env;
 
 async function main() {
-  const questionMin = Number(env.QUESTION_MATCH_MIN);
   const repo = env.MONGODB_URI
-    ? await openMongoRepo(env.MONGODB_URI, env.MONGODB_DB, questionMin > 0 && questionMin < 1 ? { questionMin } : {})
+    ? await openMongoRepo(env.MONGODB_URI, env.MONGODB_DB)
     : await openLocalRepo(seedData, resolve(root, env.DATA_DIR || '.data'));
   const { problems, cases } = repo.catalog;
   if (problems.length) console.warn(`[data] ${problems.length} rows were left out:\n  ${problems.slice(0, 20).join('\n  ')}`);

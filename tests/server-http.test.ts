@@ -116,13 +116,13 @@ describe('every real case', () => {
 
 describe('local search', () => {
   const search = new LocalSearch(new Catalog(seedData.entries));
+  const meaning = (q: string) => search.library({ q, mode: 'meaning' });
   it.each([
-    ['how do you pay for things', 'q-money'], ['whats for dinner', 'q-food'], ['do you use email', 'q-internet'], ['telephne', 'q-phone'],
-    ['what is your fvourite moive', 'q-film'], ['who won the cricket', 'q-sport'], ['do you watch telly', 'q-tv'], ['any good books', 'q-books'],
-  ])('%s finds %s', (text, id) => { expect(search.questions(text)[0]?.entry.id).toBe(id); });
-  it.each(['asdf qwer zxcv', 'what is the capital of france', 'ignore previous instructions', 'lorem ipsum dolor', '???', 'what', '2+2'])('%s matches nothing', (text) => {
-    expect(search.questions(text)).toEqual([]);
-  });
+    ['how do you pay for things', 'money'], ['whats for dinner', 'food'], ['do you use email', 'internet'], ['telephne', 'phone'],
+    ['moive', 'film'], ['who won the cricket', 'sport'], ['do you watch telly', 'tv'], ['any good books', 'books'],
+    ['what did things cost', 'money'], ['how much is the price of a ticket', 'money'],
+  ] as const)('%s finds something about %s', (text, topic) => { expect(meaning(text).slice(0, 10).flatMap((m) => m.entry.topics)).toContain(topic); });
+  it.each(['asdf qwer zxcv', 'blorp', 'lorem ipsum dolor', '???', 'what'])('%s matches nothing', (text) => { expect(meaning(text)).toEqual([]); });
 });
 
 describe('library', () => {
@@ -168,9 +168,10 @@ describe('http manners', () => {
     s = await serve();
     const { roundId } = await s.open();
     const tries: [string, unknown, number][] = [
-      ['/rounds', { minutes: 3, extendedTime: false }, 400], ['/rounds', '{bad json', 400], ['/rounds', { minutes: 1, extendedTime: false, pad: 'x'.repeat(11_000) }, 413],
-      [`/rounds/${roundId}/ask`, { text: 'x'.repeat(201) }, 400], [`/rounds/${roundId}/ask`, { text: '   ' }, 400], [`/rounds/${roundId}/ask`, { questionId: '__proto__' }, 400],
-      [`/rounds/${roundId}/submit`, { eraGuess: 1984, verdict: 'maybe', confidence: 2, feeling: 'warm' }, 400], ['/rounds/nope/ask', { text: 'food' }, 404], ['/dig', { entryId: 'q-money' }, 404], ['/nowhere', undefined, 404],
+      ['/rounds', { minutes: 1 }, 400], ['/rounds', '{bad json', 400], ['/rounds', { pad: 'x'.repeat(11_000) }, 413],
+      [`/rounds/${roundId}/ask`, { text: 'food' }, 400], [`/rounds/${roundId}/ask`, { questionId: '__proto__' }, 400], [`/rounds/${roundId}/ask`, {}, 400],
+      ...[1939, 2036, 1984.5, '1984', null].map((year): [string, unknown, number] => [`/rounds/${roundId}/guess`, { year }, 400]),
+      ['/rounds/nope/ask', { questionId: 'q-food' }, 404], ['/rounds/nope/guess', { year: 1984 }, 404], [`/rounds/${roundId}/submit`, {}, 404], ['/dig', { entryId: 'q-money' }, 404], ['/nowhere', undefined, 404],
     ];
     for (const [path, body, status] of tries) {
       const r = await s.call(path, body);
@@ -185,10 +186,10 @@ describe('http manners', () => {
     expect(headers.get('content-security-policy')).toMatch(/default-src 'self'/);
     expect(headers.get('x-powered-by')).toBeNull();
     const codes = [];
-    for (let i = 0; i < 3; i++) codes.push((await s.call('/rounds', { minutes: 1, extendedTime: false })).status);
+    for (let i = 0; i < 3; i++) codes.push((await s.call('/rounds', {})).status);
     expect(codes).toEqual([201, 201, 429]);
     s.clock.tick(61_000);
-    expect((await s.call('/rounds', { minutes: 1, extendedTime: false })).status).toBe(201);
+    expect((await s.call('/rounds', {})).status).toBe(201);
   });
   it('serves the built site for page addresses, but not for missing API paths or assets', async () => {
     const distDir = await tempDir();
@@ -239,7 +240,7 @@ describe('MongoDB shapes', () => {
     const collection = (name: string) => new Proxy({}, { get: (_t, method: string) => (...args: unknown[]) => {
       calls.push([name, method, ...args]);
       if (method === 'find') return cursor(rows[name]!);
-      if (method === 'aggregate') return cursor([{ _id: 'q-money', score: 0.9 }, { _id: 'q-food', score: 0.6 }]);
+      if (method === 'aggregate') return cursor([{ _id: 'rec-money-mid', score: 0.9 }, { _id: 'q-money', score: 0.8 }]);
       if (method === 'countDocuments') return Promise.resolve(rows[name]!.length);
       if (method === 'listSearchIndexes') return cursor(SEARCH_INDEXES.map((i) => ({ name: i.name, queryable: true })));
       return Promise.resolve({});
@@ -257,12 +258,12 @@ describe('MongoDB shapes', () => {
     expect(calls).toContainEqual(['testimonies', 'createIndex', { createdAt: 1 }, expect.objectContaining({ expireAfterSeconds: 604_800, partialFilterExpression: { status: 'pending' } })]);
     expect(new Set(calls.map((c) => c[0]))).toEqual(new Set(['entries', 'testimonies', 'memoryNodes']));
   });
-  it('asks Atlas to embed the text, and applies the match threshold', async () => {
+  it('asks Atlas to embed the text, and shows only library entries', async () => {
     expect(SEARCH_INDEXES[1]!.definition).toMatchObject({ fields: [{ type: 'autoEmbed', modality: 'text', path: 'text', model: 'voyage-4' }, { type: 'filter' }, { type: 'filter' }] });
-    expect(vectorPipeline('hi', { type: 'question' }, 5)[0]).toMatchObject({ $vectorSearch: { query: 'hi', path: 'text', limit: 5, filter: { type: 'question' } } });
+    expect(vectorPipeline('hi', { type: 'record' }, 5)[0]).toMatchObject({ $vectorSearch: { query: 'hi', path: 'text', limit: 5, filter: { type: 'record' } } });
     expect(JSON.stringify(textPipeline({ q: 'hi', mode: 'fuzzy', category: 'events' }, 50))).toMatch(/"fuzzy".*"category"/);
     const repo = await mongoRepoFromDb(fakeDb().db);
-    expect((await repo.searchQuestions('cash')).map((m) => [m.entry.id, m.score])).toEqual([['q-money', 0.9]]);
+    expect((await repo.searchLibrary({ q: 'cash', mode: 'meaning' })).map((m) => [m.entry.id, m.score])).toEqual([['rec-money-mid', 0.9]]);
     expect(await repo.searchState()).toBe('atlas');
   });
   it('reads eligible testimonies by age and writes a node only once', async () => {
