@@ -83,7 +83,7 @@ export default function Atlas() {
   const message = !data ? (error
     ? <div role="alert"><h2>The map did not arrive</h2><p>{error}</p><Button onClick={refresh}>Try again</Button></div>
     : <p role="status">Unrolling the map...</p>)
-    : !all.length ? <div><h2>Nothing on file yet</h2><p>Finish a round and yours will be the first mark on the map.</p><Button kind="primary" onClick={() => go('officer')}>Take a case</Button></div>
+    : !all.length ? <div><h2>Nothing on file yet</h2><p>Finish a round as a traveller and yours will be the first mark on the map.</p><Button kind="primary" onClick={() => go('traveller')}>Make a crossing</Button></div>
     : !shown.length ? <div role="status"><h2>No memories match</h2><p>Nobody has filed one like that yet. History is patchy.</p><Button onClick={clear}>Clear filters</Button></div> : null;
 
   return <div className={`at-page${selected ? ' has-detail' : ''}`} ref={root}>
@@ -91,7 +91,7 @@ export default function Atlas() {
       <div className="at-side">
         <h1>The Memory Atlas</h1>
         <div className="at-controls">
-          <p className="at-lede">Every finished round leaves a mark here: what the claim really was, against what the player believed.</p>
+          <p className="at-lede">Every finished Traveller round leaves a mark here: what the claim really was, against what the player believed.</p>
           <fieldset className={`at-filters${tray ? ' is-open' : ''}`} id="at-filters">
             <legend className="at-sr">Filter memories</legend>
             <div className="at-wide"><Select label="Filed by" k="who" f={f} set={setF} options={[['all', 'Players and demo'], ['player', 'Players only'], ['demo', 'Demo only']]} /></div>
@@ -130,8 +130,8 @@ export default function Atlas() {
 
     <div className="at-below">
       {atlasUnlocked ? <Key /> : <Panel title="The key is locked away" className="at-key at-key--locked">
-        <p>Circles, diamonds, and two corners nobody likes to discuss. The Bureau hands over the key once you have finished a round of your own.</p>
-        <Button kind="primary" onClick={() => go('officer')}>Take a case</Button>
+        <p>Circles, diamonds, and two corners nobody likes to discuss. The Bureau hands over the key once you have finished a crossing of your own.</p>
+        <Button kind="primary" onClick={() => go('traveller')}>Make a crossing</Button>
       </Panel>}
       <Panel title="What the map says" className="at-stats">
         {stats.n ? <>

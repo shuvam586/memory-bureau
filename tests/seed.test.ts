@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   cases, demoNodes, landingLines, personas, questions, records, rumours, testimonies,
 } from '../seed/index.ts';
-import { beliefFrom, FREE_QUESTIONS, scoreOfficer, scoreTraveller } from '../shared/scoring.ts';
+import { formerOfficerScore } from '../seed/demo-nodes.ts';
+import { beliefFrom, scoreTraveller } from '../shared/scoring.ts';
 import { CATEGORIES, FEELINGS, TOPICS, YEAR_MAX, YEAR_MIN } from '../shared/types.ts';
 
 const library = [...records, ...rumours];
@@ -10,6 +11,8 @@ const byId = new Map(library.map((e) => [e.id, e]));
 const questionById = new Map(questions.map((q) => [q.id, q]));
 const caseById = new Map(cases.map((c) => [c.id, c]));
 const answers = testimonies.flatMap((t) => t.answers.map((a) => ({ ...a, t })));
+/** Officer scores are stored history: they must not move when the rules do. */
+const FORMER = [809, 900, 909, 871, 839, 868, 814, 918, 810, 735, 823, 268, 581, 423, 405, 511, 671, 524, 907, 600, 589, 925, 877, 719, 565, 873];
 const FOUR_DIGIT_YEAR = /\b(18|19|20)\d\d\b/;
 
 /** Years left standing after every record cited in these testimonies has had its say. */
@@ -234,19 +237,17 @@ describe('seed: demo nodes', () => {
         expect(n.score).toBeLessThanOrEqual(hi!);
       } else {
         expect(n.eraErrorYears, n.id).not.toBeNull();
-        const [lo, hi] = bounds((x) => scoreOfficer({
-          eraErrorYears: n.eraErrorYears!, questionsAsked: n.questionsAsked, remainingMs: x, durationMs: 1,
-          belief: n.belief, fictionScore: fiction,
-        }).total);
+        const [lo, hi] = bounds((left) => formerOfficerScore({
+          eraErrorYears: n.eraErrorYears!, questionsAsked: n.questionsAsked, left, belief: n.belief, fictionScore: fiction,
+        }));
         expect(n.score).toBeGreaterThanOrEqual(lo!);
         expect(n.score).toBeLessThanOrEqual(hi!);
       }
     }
   });
 
-  it('has officers who mostly asked enough to be paid in full', () => {
-    const officers = demoNodes.filter((n) => n.mode === 'officer');
-    expect(officers.filter((n) => n.questionsAsked >= FREE_QUESTIONS).length).toBeGreaterThan(officers.length * 0.8);
+  it('keeps the scores officers were given under the former rules', () => {
+    expect(demoNodes.filter((n) => n.mode === 'officer').map((n) => n.score)).toEqual(FORMER);
   });
 
   it('shows the three patterns, both modes and every feeling', () => {

@@ -1,4 +1,4 @@
-import type { ScoreBreakdown } from './types.ts';
+import { MAX_ASKS, type OfficerScore } from './types.ts';
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
@@ -9,30 +9,23 @@ export const beliefFrom = (verdict: 'real' | 'fiction', confidence: number) =>
 /** Squared distance between belief and truth. 0 perfect, 1 worst. */
 export const brierOf = (belief: number, fictionScore: number) => (belief - fictionScore) ** 2;
 
-/** Answers needed before thrift and time pay in full. Every one after that costs a little. */
+/** Questions an officer may ask before the thrift bonus starts to shrink. */
 export const FREE_QUESTIONS = 3;
-export const MAX = { era: 400, efficiency: 150, time: 150, calibration: 300 } as const;
+export const MAX = { year: 800, thrift: 200 } as const;
 
 /** Linear in the Brier score, so stating your true belief is always the best strategy. */
-export const calibrationPoints = (belief: number, fictionScore: number, max: number = MAX.calibration) =>
+export const calibrationPoints = (belief: number, fictionScore: number, max: number) =>
   Math.round(max * (1 - brierOf(belief, fictionScore)));
 
-/** Within 1 year is a perfect stamp; decays smoothly after that. */
-export const eraAccuracy = (errorYears: number) => Math.exp(-Math.max(0, Math.abs(errorYears) - 1) / 10);
+/** Only the exact year is perfect. Regulars learn roughly when each traveller is from, so the last few years must be worth finding. */
+export const yearAccuracy = (errorYears: number) => Math.exp(-Math.abs(errorYears) / 8);
 
-export function scoreOfficer(i: {
-  eraErrorYears: number; questionsAsked: number; remainingMs: number; durationMs: number;
-  belief: number; fictionScore: number;
-}): ScoreBreakdown {
-  const acc = eraAccuracy(i.eraErrorYears);
-  const era = Math.round(MAX.era * acc);
-  // Efficiency and time only pay for a good era call that rests on evidence: a lucky blind guess earns neither.
-  const evidence = clamp(i.questionsAsked / FREE_QUESTIONS, 0, 1);
-  const thrift = evidence * clamp(1 - Math.max(0, i.questionsAsked - FREE_QUESTIONS) / 9, 0, 1);
-  const efficiency = Math.round(MAX.efficiency * thrift * acc);
-  const time = Math.round(MAX.time * clamp(i.remainingMs / i.durationMs, 0, 1) * evidence * acc);
-  const calibration = calibrationPoints(i.belief, i.fictionScore);
-  return { era, efficiency, time, calibration, total: era + efficiency + time + calibration };
+/** The year is nearly everything. Thrift pays only as well as the guess was good, so a cheap wild guess earns little. */
+export function scoreOfficer(i: { errorYears: number; asked: number }): OfficerScore {
+  const acc = yearAccuracy(i.errorYears);
+  const spare = clamp((MAX_ASKS - i.asked) / (MAX_ASKS - FREE_QUESTIONS), 0, 1);
+  const year = Math.round(MAX.year * acc), thrift = Math.round(MAX.thrift * spare * acc);
+  return { year, thrift, total: year + thrift };
 }
 
 export function scoreTraveller(i: { correct: number; asked: number; belief: number; fictionScore: number }) {

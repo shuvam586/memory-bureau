@@ -1,12 +1,12 @@
 import type { Feeling, MemoryNode, Mode } from '../shared/types.ts';
-import { beliefFrom, scoreOfficer, scoreTraveller } from '../shared/scoring.ts';
+import { beliefFrom, calibrationPoints, scoreTraveller } from '../shared/scoring.ts';
 import { cases } from './cases.ts';
 import { records } from './records.ts';
 import { rumours } from './rumours.ts';
 
 export type DemoNode = Omit<MemoryNode, 'createdAt'> & { ageHours: number };
 
-/** Every node here is invented by the authors and flagged isDemo. Scores come from the real scoring rules. */
+/** Every node here is invented by the authors and flagged isDemo. Scores come from the scoring rules. */
 const truth = new Map<string, number>([
   ...records.map((r) => [r.id, 0] as const),
   ...rumours.map((r) => [r.id, r.fictionScore] as const),
@@ -17,6 +17,13 @@ const fictionOf = (caseId: string) => {
   if (f === undefined) throw new Error(`demo node points at unknown case ${caseId}`);
   return f;
 };
+
+/** The rules when officers still raced a clock and bet on the claim. Only these nodes, and ones players saved back then, carry such scores. */
+export function formerOfficerScore(i: { eraErrorYears: number; questionsAsked: number; left: number; belief: number; fictionScore: number }) {
+  const acc = Math.exp(-Math.max(0, i.eraErrorYears - 1) / 10), evidence = Math.min(1, i.questionsAsked / 3);
+  const thrift = evidence * Math.max(0, 1 - Math.max(0, i.questionsAsked - 3) / 9);
+  return Math.round(400 * acc) + Math.round(150 * thrift * acc) + Math.round(150 * i.left * evidence * acc) + calibrationPoints(i.belief, i.fictionScore, 300);
+}
 
 let n = 0;
 const node = (caseId: string, mode: Mode, said: 'real' | 'fiction', confidence: number, feeling: Feeling, ageHours: number,
@@ -30,8 +37,7 @@ const off = (caseId: string, said: 'real' | 'fiction', confidence: number, feeli
   eraErrorYears: number, questionsAsked: number, left: number, ageHours: number) =>
   node(caseId, 'officer', said, confidence, feeling, ageHours, {
     eraErrorYears, questionsAsked,
-    score: scoreOfficer({ eraErrorYears, questionsAsked, remainingMs: left * 60_000, durationMs: 60_000,
-      belief: beliefFrom(said, confidence), fictionScore: fictionOf(caseId) }).total,
+    score: formerOfficerScore({ eraErrorYears, questionsAsked, left, belief: beliefFrom(said, confidence), fictionScore: fictionOf(caseId) }),
   });
 
 /** Traveller: case, verdict, confidence, feeling, right answers out of 5, hours ago. */

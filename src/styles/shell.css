@@ -80,5 +80,7 @@
 /* The front page opens on black, so it must not flash parchment first. */
 html[data-front] { background: #000; }
 html[data-front]:has(.ob:not([data-stage=motion])) { background: #f5f4f1; }
+html[data-front]:has(.of, .sh-blank[data-paper]) { background: #f0efec; }
 html[data-front] body::before { display: none; }
 .sh-blank { position: fixed; inset: 0; background: #000; }
+.sh-blank[data-paper] { background: #f0efec; }

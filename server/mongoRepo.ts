@@ -2,7 +2,7 @@
 // Index and query shapes follow the MongoDB docs for Automated Embedding (type autoEmbed) and $search.
 // NOTE: written from the documentation and unit tested with fakes. Not yet run against a live cluster.
 import { MongoClient, type Collection, type Db, type Document } from 'mongodb';
-import type { Entry, LibraryEntry, MemoryNode, QuestionEntry, Testimony } from '../shared/types.ts';
+import type { LibraryEntry, MemoryNode, Testimony } from '../shared/types.ts';
 import { Catalog, ELIGIBLE_AGE_MS, PENDING_TTL_MS, type LibraryQuery, type Match, type Repo } from './repo.ts';
 import { entrySchema, nodeSchema, testimonySchema } from './validate.ts';
 
@@ -69,25 +69,20 @@ export const textPipeline = (q: LibraryQuery, limit: number): Document[] => [
   { $addFields: { score: { $meta: 'searchScore' } } },
 ];
 
-export interface MongoOptions {
-  now?: () => number;
-  /** Lowest vectorSearchScore (0 to 1) that counts as the same question. */
-  questionMin?: number;
-}
+export interface MongoOptions { now?: () => number }
 
 export async function mongoRepoFromDb(db: Db, o: MongoOptions = {}, close = async () => {}): Promise<Repo> {
   const now = o.now ?? Date.now;
-  const questionMin = o.questionMin ?? 0.75;
   const entries = db.collection<Row>('entries');
   const testimonies = db.collection<Row>('testimonies');
   const nodes = db.collection<Row>('memoryNodes');
   const catalog = new Catalog((await entries.find({}).toArray()).map(fromRow));
   const caseIds = catalog.cases.map((c) => c.id);
 
-  const run = async <T extends Entry>(pipeline: Document[]): Promise<Match<T>[]> => {
+  const run = async (pipeline: Document[]): Promise<Match<LibraryEntry>[]> => {
     const rows = await entries.aggregate<Row>(pipeline, { maxTimeMS: 5000 }).toArray();
     return rows.flatMap((r) => {
-      const entry = catalog.byId.get(r._id) as T | undefined;
+      const entry = catalog.item(r._id);
       return entry ? [{ entry, score: Number(r.score) }] : [];
     });
   };
@@ -109,9 +104,7 @@ export async function mongoRepoFromDb(db: Db, o: MongoOptions = {}, close = asyn
       state = { at: now(), value };
       return value;
     },
-    searchQuestions: async (text) =>
-      (await run<QuestionEntry>(vectorPipeline(text, { type: 'question' }, 5))).filter((m) => m.score >= questionMin),
-    searchLibrary: (q) => run<LibraryEntry>(q.mode === 'meaning' ? vectorPipeline(q.q, filterOf(q), 30) : textPipeline(q, 50)),
+    searchLibrary: (q) => run(q.mode === 'meaning' ? vectorPipeline(q.q, filterOf(q), 30) : textPipeline(q, 50)),
     eligibleTestimonies: async (caseId) => (await testimonies.find({
       caseId, status: 'approved', createdAt: { $lt: new Date(now() - ELIGIBLE_AGE_MS) },
     }).sort({ createdAt: -1 }).limit(50).toArray()).map((r) => iso(r) as unknown as Testimony),
@@ -147,11 +140,11 @@ export async function connectMongo(uri: string, dbName?: string) {
   }
 }
 
-export async function openMongoRepo(uri: string, dbName: string | undefined, o: MongoOptions): Promise<Repo> {
+export async function openMongoRepo(uri: string, dbName?: string): Promise<Repo> {
   const { client, db } = await connectMongo(uri, dbName);
   try {
     await ensureIndexes(db);
-    const repo = await mongoRepoFromDb(db, o, () => client.close());
+    const repo = await mongoRepoFromDb(db, {}, () => client.close());
     if (!repo.catalog.cases.length) throw new Error('MongoDB is connected but holds no cases. Run "npm run seed" first.');
     return repo;
   } catch (e) { await client.close(); throw e; }

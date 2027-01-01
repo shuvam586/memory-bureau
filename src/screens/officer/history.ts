@@ -15,13 +15,13 @@ export function readHistory(): History {
   } catch { /* first visit, or storage is blocked */ }
   return { best: 0, rounds: [] };
 }
-/** Returns the previous best, so the reveal can say whether this one beat it. Safe to call twice for one round. */
+/** Returns the previous best, so the result can say whether this one beat it. Safe to call twice for one round. */
 export function recordRound(caseNo: string, r: OfficerResult): number {
   const h = readHistory();
-  if (h.rounds.some((x) => x.id === r.node.id)) return h.best;
+  if (h.rounds.some((x) => x.id === r.roundId)) return h.best;
   const next: History = {
     best: Math.max(h.best, r.score.total),
-    rounds: [{ id: r.node.id, caseNo, total: r.score.total, off: Math.abs(r.eraGuess - r.originYear) }, ...h.rounds].slice(0, 5),
+    rounds: [{ id: r.roundId, caseNo, total: r.score.total, off: r.errorYears }, ...h.rounds].slice(0, 5),
   };
   try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* private mode */ }
   return h.best;

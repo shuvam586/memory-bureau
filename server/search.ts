@@ -1,6 +1,6 @@
 // The local search engine. "Meaning" here is a hand-written concept map, not a language model,
 // and results say engine: 'local' so nobody mistakes one for the other.
-import type { LibraryEntry, QuestionEntry } from '../shared/types.ts';
+import type { LibraryEntry } from '../shared/types.ts';
 import type { Catalog, LibraryQuery, Match } from './repo.ts';
 
 const STOP = new Set(`a an the and or but if so of to in on at by for from with without about into over as is am are was were be been being
@@ -137,7 +137,7 @@ class Index<T> {
   }
   /**
    * How much of the query's meaning the document covers, 0 to 1. Words that match nothing still
-   * count against it, which is what keeps gibberish and off-topic questions below the threshold.
+   * count against it, which is what keeps gibberish and off-topic queries below the threshold.
    */
   meaning(query: string, min: number): Match<T>[] {
     const q = [...new Set(tokens(query))];
@@ -166,18 +166,14 @@ class Index<T> {
 /** "What does bread cost" is about money, whatever is being bought. */
 const PRICE = /^(cost|price|pric|cheap|expens|afford)/;
 
-export const QUESTION_MIN = 0.27;
 const LIBRARY_MIN = 0.35;
 
 export class LocalSearch {
-  private q: Index<QuestionEntry>;
   private lib: Index<LibraryEntry>;
   constructor(catalog: Catalog) {
-    this.q = new Index(catalog.questions, (e) => e.text, (e) => e.topics);
     this.lib = new Index(catalog.library,
       (e) => `${e.text} ${e.recall} ${e.type === 'rumour' ? e.actualVersion : ''}`, (e) => e.topics);
   }
-  questions(text: string) { return this.q.meaning(text, QUESTION_MIN).slice(0, 5); }
   library({ q, mode, type, category }: LibraryQuery) {
     const hits = mode === 'keyword' ? this.lib.bm25(q) : mode === 'fuzzy' ? this.lib.fuzzy(q) : this.lib.meaning(q, LIBRARY_MIN);
     return hits.filter(({ entry: e }) => (!type || e.type === type) && (!category || e.category === category)).slice(0, 50);

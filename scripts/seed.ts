@@ -50,7 +50,7 @@ async function main() {
     try { await seedSearch(db); }
     catch (e) {
       console.error(`The data is seeded, but the search indexes could not be created: ${(e as Error).message}\n`
-        + 'Typed questions and library search will say they are unavailable until this is fixed. Run "npm run seed" again after fixing it.');
+        + 'Library search will say it is unavailable until this is fixed. Run "npm run seed" again after fixing it.');
       process.exitCode = 1;
     }
   } finally { await client.close(); }

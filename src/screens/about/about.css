@@ -10,7 +10,6 @@
 .sh-parts > div { flex-basis: 0; min-width: 0; padding: 12px 14px; background: #efe5f9; border-left: 1px solid #5e3806; }
 .sh-parts > div:first-child { border: 0; background: var(--violet); color: #fffaec; }
 .sh-parts > div:nth-child(2) { background: #6a3fb0; color: #fffaec; }
-.sh-parts > div:nth-child(3) { background: #d9c6f3; }
 .sh-parts dd { margin: 0; line-height: 1.35; }
 .sh-parts b { display: block; font: 700 34px/1.1 var(--font-title); }
 .sh-honest { display: grid; grid-template-columns: 1fr 1fr; gap: 24px 48px; align-items: center; }

@@ -28,7 +28,7 @@ export const FrameArt = memo(function FrameArt({ f, moon, unlocked }: { f: Frame
   };
   const words = unlocked
     ? { nw: 'Doubted the truth', ne: 'Knew it for a story', sw: 'Knew it was true', se: 'Believed the story' }
-    : { nw: 'Key withheld', ne: 'pending one case', sw: 'Enquire at the', se: 'Officer’s desk' };
+    : { nw: 'Key withheld', ne: 'pending one trip', sw: 'Enquire at the', se: 'Departures desk' };
   const waves: number[] = [];
   for (let r = half * 1.03; r < inner - 3; r += f.compact ? 6 : 7) waves.push(r);
   // Map-maker's neatline: alternating blocks, one per tenth of the scale.

@@ -103,51 +103,36 @@ export interface Health {
 export type ComposedBy = 'claude' | 'rules';
 
 // ---------- officer round ----------
-export type Minutes = 1 | 2.5 | 5;
+/** The officer sees QUESTIONS_DEALT questions, may ask MAX_ASKS of them, then names the year. */
+export const QUESTIONS_DEALT = 10;
+export const MAX_ASKS = 8;
+export interface OfficerQuestion { id: string; text: string; category: Category }
 export interface OfficerRound {
   roundId: string; caseNo: string;             // caseNo e.g. "BTI/2035/0417"
   persona: { id: string; name: string; role: string; speculative: boolean };
-  note: string; claimText: string;
-  papersStart: number; papersEnd: number;
-  durationMs: number;
+  note: string;                                // how they arrived; never gives the year away
+  questions: OfficerQuestion[];                // every one answerable
 }
-export interface Timed { remainingMs: number }
-export interface StartResponse extends Timed {}
-export interface Clue {
-  id: string; questionId: string | null; questionText: string; category: Category;
+export interface OfficerAnswer {
+  questionId: string; questionText: string; category: Category;
   text: string; stamp: 'testimony' | 'player' | 'reconstructed';
   composedBy?: ComposedBy;  // for reconstructed only
 }
-export interface AskResponse extends Timed {
-  status: 'answered' | 'declined' | 'unmatched' | 'searchFailed' | 'repeat';
-  clue?: Clue;
-  matched?: { questionId: string; text: string; score: number; engine: 'atlas' | 'local' };
-  message?: string;        // in-character line for every non-answered status
-}
-export const PENALTY_MS = 10_000;  // cross-check and hint
-export interface CrossCheckResponse extends Timed {
-  verdict: 'fits' | 'conflicts' | 'unsupported';
-  message: string;         // never reveals year or real/fiction label
-}
-export interface HintResponse extends Timed { status: 'riddle' | 'declined'; text: string; composedBy: ComposedBy }
-
-export interface OfficerSubmission {
-  eraGuess: number; verdict: 'real' | 'fiction';
-  confidence: number;      // 0.5..1
-  feeling: Feeling;
-}
-export interface ScoreBreakdown { era: number; efficiency: number; time: number; calibration: number; total: number }
+/** asked counts the distinct questions so far. Asking one again returns the same answer and costs nothing. */
+export interface AskResponse { answer: OfficerAnswer; asked: number }
+export interface OfficerGuess { year: number }
+export interface OfficerScore { year: number; thrift: number; total: number }  // total 0..1000
 export interface RevealItem {
   entryId: string; kind: 'record' | 'rumour'; text: string; actualVersion?: string;
   fictionScore: number; speculative: boolean; sources: Source[];
 }
+/** The evidence behind an answer, with the years it points to. */
+export interface DatedItem extends RevealItem { eraStart: number; eraEnd: number }
 export interface OfficerResult {
-  node: AtlasNode; score: ScoreBreakdown;
-  originYear: number; eraGuess: number; brier: number;
-  central: RevealItem & { claimText: string };
-  clues: { clue: Clue; items: RevealItem[] }[];
+  roundId: string; originYear: number; guess: number; errorYears: number;
+  asked: number; score: OfficerScore;
+  answers: { answer: OfficerAnswer; items: DatedItem[] }[];   // in the order asked
 }
-export interface ExaminerVerdict { text: string; composedBy: ComposedBy }
 export interface DigResponse {
   status: 'found' | 'none' | 'unavailable';
   sources: Source[];       // max 3

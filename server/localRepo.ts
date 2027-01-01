@@ -86,7 +86,6 @@ export async function openLocalRepo(seed: SeedData, dataDir: string, now: () => 
     kind: 'local',
     catalog,
     searchState: async () => 'local',
-    searchQuestions: async (text) => search.questions(text),
     searchLibrary: async (q) => search.library(q),
     eligibleTestimonies: async (caseId) => [...seedTestimonies, ...testimonies].filter((t) =>
       t.caseId === caseId && t.status === 'approved' && now() - Date.parse(t.createdAt) > ELIGIBLE_AGE_MS),

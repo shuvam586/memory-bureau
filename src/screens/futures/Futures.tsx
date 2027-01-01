@@ -78,7 +78,7 @@ export default function Futures() {
         <p>The camps are looked for separately among real, partly true and fictional claims. Facts and stories always sit at opposite ends of the map, so they would look like two groups even if everyone agreed. A kind of claim needs 8 memories to count. Its two camps must be at least 40 points apart, and at least 4.5 times further apart than they are wide.</p>
         <p>Each future has a typical set of these numbers. “Alike” is how near the map is to that set. The Calibrated Commons: miss 15, wrong 0%, split 0. The Soft Edit: miss 65, wrong 60%, split 0. Two Pasts: miss 45, wrong 40%, split 90. We chose those by judgement. If two futures are nearly level, we name both.</p>
       </details>
-      <div className="fu-go"><Button onClick={() => go('atlas')}>See the map itself</Button><Button kind="primary" onClick={() => go('officer')}>Add a memory of your own</Button></div>
+      <div className="fu-go"><Button onClick={() => go('atlas')}>See the map itself</Button><Button kind="primary" onClick={() => go('traveller')}>Add a memory of your own</Button></div>
     </section>
   </div>;
 }

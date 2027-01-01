@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { vi } from 'vitest';
-import type { CaseEntry, Category, RecordEntry, RumourEntry, Topic } from '../shared/types.ts';
+import type { CaseEntry, Category, OfficerRound, RecordEntry, RumourEntry, Topic } from '../shared/types.ts';
 import { Ai, type ClaudeClient } from '../server/ai.ts';
 import { createApp, type AppOptions } from '../server/app.ts';
 import { openLocalRepo, type SeedData } from '../server/localRepo.ts';
@@ -13,8 +13,9 @@ const src = (n: string) => ({ title: `Source ${n}`, url: `https://example.org/${
 const rec = (id: string, category: Category, topics: Topic[], eraStart: number, eraEnd: number, recall: string): RecordEntry =>
   ({ id, type: 'record', text: `Fact ${id}: ${recall}`, recall, category, topics, eraStart, eraEnd, sources: [src(`${id}-a`), src(`${id}-b`)] });
 
-/** Four topics in four categories, each with one record from each of four eras. */
-const TOPICS: [Topic, Category][] = [['money', 'everyday'], ['food', 'everyday'], ['phone', 'technology'], ['sport', 'events'], ['music', 'culture'], ['film', 'culture']];
+/** Eleven topics over four categories, each with one record from each of four eras. */
+const TOPICS: [Topic, Category][] = [['money', 'everyday'], ['food', 'everyday'], ['phone', 'technology'], ['sport', 'events'], ['music', 'culture'], ['film', 'culture'],
+  ['home', 'everyday'], ['travel', 'everyday'], ['computing', 'technology'], ['news', 'events'], ['tv', 'culture']];
 const ERAS: [string, number, number][] = [['old', 1942, 1955], ['mid', 1975, 1988], ['late', 1996, 2004], ['new', 2012, 2024]];
 export const recordsOf = TOPICS.flatMap(([topic, category]) => ERAS.map(([era, from, to]) =>
   rec(`rec-${topic}-${era}`, category, [topic], from, to, `I still have the ${era} ${topic} thing in a drawer.`)));
@@ -80,7 +81,7 @@ export async function serve(o: Partial<AppOptions> & { data?: SeedData; clock?: 
   const dir = o.dir ?? await tempDir();
   const repo = o.repo ?? await openLocalRepo(o.data ?? seed, dir, clock.now);
   const rng = o.rng ?? rngFrom(7);
-  const app = createApp({ ai: new Ai({ client: null, rng, now: clock.now }), now: clock.now, rng, ...o, repo });
+  const app = createApp({ ai: new Ai({ client: null, now: clock.now }), now: clock.now, rng, ...o, repo });
   const server = app.listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -90,17 +91,13 @@ export async function serve(o: Partial<AppOptions> & { data?: SeedData; clock?: 
     });
     return { status: res.status, headers: res.headers, body: await res.json() as any };
   };
-  /** Opens and starts a round for one particular case. */
-  const open = async (caseId?: string, minutes = 1) => {
+  /** Opens a round for one particular case, told apart by its note. */
+  const open = async (caseId?: string) => {
     for (let i = 0; i < 20; i++) {
-      const { body } = await call('/rounds', { minutes, extendedTime: false });
-      const claim = cases.find((c) => c.id === caseId)?.claimText;
-      if (claim && body.claimText !== claim) continue;
-      await call(`/rounds/${body.roundId}/start`, {});
-      return body as { roundId: string } & Record<string, any>;
+      const { body } = await call('/rounds', {});
+      if (!caseId || body.note === cases.find((c) => c.id === caseId)!.note) return body as OfficerRound;
     }
     throw new Error('case never dealt');
   };
   return { clock, repo, dir, base, call, open, stop: () => new Promise<void>((r) => { server.close(() => r()); server.closeAllConnections(); }) };
 }
-export const answer = { eraGuess: 1984, verdict: 'fiction', confidence: 0.8, feeling: 'warm' };
